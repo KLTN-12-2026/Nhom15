@@ -1,0 +1,10 @@
+.hospital-workflow { min-height: 100vh; }
+.hospital-workflow .workflow-nav { color: #426174; transition: background-color .15s ease; }
+.hospital-workflow .workflow-nav:hover { background: #f0f7fb; }
+.hospital-workflow .workflow-nav.active { background: #e3f2fb; color: #07587b; }
+.hospital-workflow button:focus-visible, .hospital-workflow a:focus-visible { outline: 3px solid #2899ce; outline-offset: 3px; }
+.hospital-workflow .MuiTableCell-root { overflow-wrap: anywhere; }
+@media (max-width: 599px) {
+  .hospital-workflow .MuiContainer-root { padding-left: 12px; padding-right: 12px; }
+  .hospital-workflow h1 { font-size: 1.55rem; }
+}
