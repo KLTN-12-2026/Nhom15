@@ -162,26 +162,47 @@ function NavBar(props) {
                 Liên hệ
               </CustomMenuItem>
             </Toolbar>
-            <Box>
+<Box>
               {!token || !fullName ? (
-                <Button
-                  id="btn-account"
-                  variant="contained"
-                  sx={{
-                    padding: "10px 18px !important",
-                    background:
-                      "linear-gradient(45deg, #4dc9e6 30%, #0974f1 90%)",
-                    color: "white",
-                    borderRadius: "none",
-                    fontWeight: "bold",
-                    fontSize: "14px",
-                    boxShadow: "none",
-                  }}
-                  onClick={() => navigate("/auth/login")}
-                >
-                  <LoginIcon sx={{ marginRight: "5px" }} />
-                  Đăng nhập
-                </Button>
+                <Stack direction="row" spacing={1.5}>
+                  <Button
+                    variant="outlined"
+                    sx={{
+                      padding: "9px 18px !important",
+                      color: "#0974f1",
+                      borderColor: "#0974f1",
+                      borderRadius: "none",
+                      fontWeight: "bold",
+                      fontSize: "14px",
+                      "&:hover": {
+                        borderColor: "#0974f1",
+                        backgroundColor: "rgba(9, 116, 241, 0.08)",
+                      },
+                    }}
+                    onClick={() => navigate("/auth/register")}
+                  >
+                    Đăng ký
+                  </Button>
+
+                  <Button
+                    id="btn-account"
+                    variant="contained"
+                    sx={{
+                      padding: "10px 18px !important",
+                      background:
+                        "linear-gradient(45deg, #4dc9e6 30%, #0974f1 90%)",
+                      color: "white",
+                      borderRadius: "none",
+                      fontWeight: "bold",
+                      fontSize: "14px",
+                      boxShadow: "none",
+                    }}
+                    onClick={() => navigate("/auth/login")}
+                  >
+                    <LoginIcon sx={{ marginRight: "5px" }} />
+                    Đăng nhập
+                  </Button>
+                </Stack>
               ) : (
                 <CustomButton
                   variant="outlined"

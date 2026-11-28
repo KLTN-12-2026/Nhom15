@@ -68,7 +68,12 @@ export default function Visit({ area }) {
           {['waiting', 'in_progress'].includes(visit.status) && <Button variant="outlined" color="error" disabled={busy || Boolean(error)} onClick={() => setNextStatus('cancelled')}>Hủy lượt khám</Button>}
           {['completed', 'cancelled'].includes(visit.status) && <Typography color="text.secondary">Lượt khám đã kết thúc và không chuyển ngược trạng thái.</Typography>}
         </Stack>
-        <Alert severity="info" sx={{ mt: 3 }}>Phần này cập nhật trạng thái lượt khám. Chưa có API lưu chẩn đoán, chỉ định hoặc đơn thuốc trong bản kết nối này; FE chưa cung cấp nút lưu các nội dung đó.</Alert>
+        <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} sx={{ mt: 3 }}>
+          <Button component={Link} to={`/care/visits/${id}`} variant="contained">Khám và điều trị đầy đủ</Button>
+          <Button component={Link} to={`/clinical/visits/${id}`} variant="outlined">Khám lâm sàng và chẩn đoán</Button>
+          <Button component={Link} to={`/labs/visits/${id}`} variant="outlined">Xét nghiệm của lượt khám</Button>
+        </Stack>
+        <Alert severity="info" sx={{ mt: 3 }}>Mở phần khám lâm sàng để lưu ghi chú và kết luận chẩn đoán; mở xét nghiệm để tạo chỉ định, nhập và xem kết quả.</Alert>
       </Panel>}
     </Stack>}
     <ConfirmDialog open={nextStatus} title={nextStatus === 'cancelled' ? 'Hủy lượt khám?' : `Chuyển sang ${STATUS[nextStatus]?.label || ''}?`} busy={busy} onClose={() => setNextStatus('')} onConfirm={changeStatus} color={nextStatus === 'cancelled' ? 'error' : 'primary'}>

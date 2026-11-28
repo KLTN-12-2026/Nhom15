@@ -36,6 +36,7 @@ import ReceivingPatientsCounter from "../pages/Nurse/ReceivingPatientsCounter";
 import PaymentFailedPage from "../pages/PaymentFailedPage";
 import PaymentSuccessPage from "../pages/PaymentSuccessPage";
 import LoginPage from "../pages/auth/LoginPage";
+import RegisterPage from "../pages/auth/RegisterPage";
 import BookingItemPage from "../pages/customer/BookingItemPage";
 import ChooseDayPage from "../pages/customer/ChooseDayPage";
 import ChooseDoctorPage from "../pages/customer/ChooseDoctorPage";
@@ -200,6 +201,10 @@ function Router(props) {
         {
           path: "/auth/login",
           element: <LoginPage />,
+        },
+        {
+          path: "/auth/register",
+          element: <RegisterPage />,
         },
       ],
     },

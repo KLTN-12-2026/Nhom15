@@ -10,7 +10,7 @@ npx nodemon server.js
 
 Terminal 2 chạy FE. Ví dụ nếu giải nén thư mục `FE` vào `D:\FE-ketnoi-BE`:
 
-cd cd D:\KLTN\Nhom15\FE
+cd D:\KLTN\Nhom15\FE
 
 npm install -- lần đầu chạy trên máy mới dùng 
 
