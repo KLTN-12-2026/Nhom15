@@ -22,7 +22,7 @@ exports.list = C.action(async (req, res) => {
     const day = C.dateOnly(req.query.date), start = new Date(`${day}T00:00:00+07:00`);
     filter.startAt = { $gte: start, $lt: new Date(start.getTime() + 86400000) };
   }
-  res.json(await C.list(FollowUp, filter, paging, populate));
+  res.json(await C.list(FollowUp, await require('../utils/clinicalAccess').orderFilter(req.user, filter), paging, populate));
 });
 exports.create = C.action(async (req, res) => {
   C.keys(req.body, ['visitId', 'doctorId', 'startAt', 'durationMinutes', 'reason']);
@@ -56,7 +56,7 @@ exports.cancel = C.action(async (req, res) => {
   C.keys(req.body, ['expectedVersion', 'reason']); const followUpId = C.id(req.params.id), expected = C.version(req.body.expectedVersion);
   const reason = C.text(req.body.reason, 'Lý do hủy lịch', 1000, true);
   const data = await FollowUp.findOneAndUpdate({ _id: followUpId, version: expected, status: 'scheduled' }, { $set: { status: 'cancelled', cancelReason: reason }, $inc: { version: 1 } }, { returnDocument: 'after', runValidators: true }).lean();
-  if (!data) C.fail('Lịch không còn chờ đến hoặc vừa được cập nhật.', 409);
+  if (!data) C.fail('Lịch không còn chờ đến hoặc vừa được cập nhật. Vui lòng xem bản mới.', 409);
   C.response(res, data, 'Đã hủy lịch tái khám.');
 });
 exports.checkIn = C.action(async (req, res) => {

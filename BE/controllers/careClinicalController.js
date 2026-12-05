@@ -1,19 +1,23 @@
 const C = require('../utils/care');
+const access = require('../utils/clinicalAccess');
 const { PatientHistory, Prescription, FollowUp, ImagingOrder } = require('../models/CareModels');
 const ClinicalRecord = require('../models/ClinicalRecord');
 const LabOrder = require('../models/LabOrder');
+const { Booking, completeLinkedBooking } = require('../utils/bookingVisits');
 const { validateVitals } = require('../utils/visitValidation');
 
 const historyFields = ['medicalHistory', 'allergiesStatus', 'allergies', 'chronicStatus', 'chronicConditions', 'familyHistory', 'notes'];
 const historySnapshot = record => Object.fromEntries(historyFields.map(key => [key, record[key]]));
 exports.getHistory = C.action(async (req, res) => {
   const patientId = C.id(req.params.patientId, 'Mã bệnh nhân');
+  await access.assertPatient(req.user, patientId);
   const patient = await C.Patient.findById(patientId).lean();
   if (!patient) C.fail('Không tìm thấy bệnh nhân.', 404);
   res.json({ data: await PatientHistory.findById(patientId).lean(), patient });
 });
 exports.saveHistory = C.action(async (req, res) => {
   const patientId = C.id(req.params.patientId, 'Mã bệnh nhân');
+  await access.assertPatient(req.user, patientId);
   C.keys(req.body, [...historyFields, 'expectedVersion', 'correctionReason']);
   const expected = C.version(req.body.expectedVersion, true);
   const fields = {
@@ -44,6 +48,7 @@ exports.saveHistory = C.action(async (req, res) => {
 
 exports.timeline = C.action(async (req, res) => {
   const patientId = C.id(req.params.patientId, 'Mã bệnh nhân'), paging = C.page(req.query);
+  await access.assertPatient(req.user, patientId);
   const patient = await C.Patient.findById(patientId).lean();
   if (!patient) C.fail('Không tìm thấy bệnh nhân.', 404);
   const result = await C.list(C.Visit, { patientId }, paging, C.people);
@@ -60,17 +65,24 @@ exports.timeline = C.action(async (req, res) => {
 });
 
 exports.visits = C.action(async (req, res) => {
-  const paging = C.page(req.query, ['status', 'doctorId', 'patientId']);
+  const paging = C.page(req.query, ['status', 'doctorId', 'patientId', 'doctorScheduleId', 'patientName']);
   const filter = {};
   if (req.query.status) filter.status = C.choice(req.query.status, ['waiting', 'in_progress', 'completed', 'cancelled'], 'Trạng thái');
   if (req.query.patientId) filter.patientId = C.id(req.query.patientId, 'Mã bệnh nhân');
   if (req.query.doctorId) filter.doctorId = C.id(req.query.doctorId, 'Mã bác sĩ');
-  res.json(await C.list(C.Visit, filter, paging, C.people));
+  if (req.query.doctorScheduleId) filter.doctorScheduleId = C.id(req.query.doctorScheduleId, 'Mã ca khám');
+  if (req.query.patientName) {
+    const escaped = C.text(req.query.patientName, 'Tên bệnh nhân', 150).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const patients = await C.Patient.find({ fullName: { $regex: escaped, $options: 'i' }, deleted: { $ne: true } }).select('_id').lean();
+    filter.patientId = filter.patientId ? (patients.some(p => String(p._id) === filter.patientId) ? filter.patientId : { $in: [] }) : { $in: patients.map(p => p._id) };
+  }
+  res.json(await C.list(C.Visit, await access.visitFilter(req.user, filter), paging, C.people, filter.doctorScheduleId ? { queueNumber: 1, createdAt: 1, _id: 1 } : undefined));
 });
 exports.context = C.action(async (req, res) => {
   const visitId = C.id(req.params.visitId, 'Mã lượt khám');
   const visit = await C.people(C.Visit.findById(visitId)).lean();
   if (!visit) C.fail('Không tìm thấy lượt khám.', 404);
+  await access.assertVisit(req.user, visit);
   if (!visit.patientId) C.fail('Không tìm thấy bệnh nhân liên kết với lượt khám.', 409);
   const [patientHistory, clinical, labs, imaging, prescription, followUps] = await Promise.all([
     visit.patientId ? PatientHistory.findById(visit.patientId._id).lean() : Promise.resolve(null),
@@ -80,7 +92,12 @@ exports.context = C.action(async (req, res) => {
   ]);
   for (const record of [clinical, prescription, ...labs, ...imaging]) C.sameAssignment(record, visit);
   for (const record of followUps) C.samePatient(record, visit);
-  res.json({ data: { visit, patientHistory, clinical, labs, imaging, prescription, followUps } });
+  const booking = visit.bookingId ? await Booking.findById(visit.bookingId).select('bookingCode visitId patientProfileId doctorScheduleId queueNumber date roomName bookingState').lean() : null;
+  if (booking && (String(booking.visitId) !== String(visit._id) || booking.patientProfileId !== String(visit.patientId._id))) C.fail('Liên kết phiếu đặt khám đã thay đổi.', 409);
+  const full = ['Admin','Doctor','HeadDoctor'].includes(req.user?.role);
+  const pharmacy = req.user?.role === 'Pharmacist', laboratory = ['LaboratoryTechnician','Nurse','HeadNurse'].includes(req.user?.role);
+  const allergy = patientHistory ? {allergiesStatus:patientHistory.allergiesStatus,allergies:patientHistory.allergies,chronicStatus:patientHistory.chronicStatus,chronicConditions:patientHistory.chronicConditions} : null;
+  res.json({ data: { visit, booking, patientHistory: full ? patientHistory : pharmacy ? allergy : null, clinical: full ? clinical : null, labs: full || laboratory ? labs : [], imaging: full || laboratory ? imaging : [], prescription: full || pharmacy ? prescription?.status === 'draft' && pharmacy ? null : prescription : null, followUps: full ? followUps : [] } });
 });
 exports.start = C.action(async (req, res) => {
   C.keys(req.body, []);
@@ -94,7 +111,7 @@ exports.start = C.action(async (req, res) => {
 exports.complete = C.action(async (req, res) => {
   C.keys(req.body, []);
   const visitId = C.id(req.params.visitId, 'Mã lượt khám');
-  const data = await C.tx([Prescription, ClinicalRecord], async session => {
+  const data = await C.tx([Prescription, ClinicalRecord, Booking, require('../models/Operations').Notification], async session => {
     const visit = await C.lockVisit(visitId, session);
     const clinical = await ClinicalRecord.findById(visitId).session(session).lean();
     C.sameAssignment(clinical, visit);
@@ -102,7 +119,9 @@ exports.complete = C.action(async (req, res) => {
     const prescription = await Prescription.findById(visitId).session(session).lean();
     C.sameAssignment(prescription, visit);
     if (prescription?.status === 'draft') C.fail('Đơn thuốc vẫn là bản nháp. Hãy phát hành hoặc hủy đơn trước khi hoàn tất.', 409);
-    return C.Visit.findOneAndUpdate({ _id: visitId, status: 'in_progress' }, { $set: { status: 'completed' } }, { session, returnDocument: 'after' }).lean();
+    const saved = await C.Visit.findOneAndUpdate({ _id: visitId, status: 'in_progress' }, { $set: { status: 'completed' } }, { session, returnDocument: 'after' }).lean();
+    await completeLinkedBooking(saved, session);
+    return saved;
   });
   C.response(res, data, 'Đã hoàn tất lượt khám.');
 });
@@ -112,7 +131,7 @@ exports.symptoms = C.action(async (req, res) => {
   const previous = C.text(req.body.expectedSymptoms, 'Triệu chứng đã đọc', 5000);
   const data = await C.tx([], async session => {
     const visit = await C.lockVisit(visitId, session, ['waiting', 'in_progress']);
-    if ((visit.symptoms || '') !== previous) C.fail('Triệu chứng vừa được cập nhật thành công.', 409);
+    if ((visit.symptoms || '') !== previous) C.fail('Triệu chứng vừa được cập nhật. Vui lòng xem bản mới.', 409);
     return C.Visit.findByIdAndUpdate(visitId, { $set: { symptoms } }, { session, returnDocument: 'after', runValidators: true }).lean();
   });
   C.response(res, data, 'Đã lưu triệu chứng.');
@@ -125,7 +144,7 @@ exports.vitals = C.action(async (req, res) => {
   const updates = Object.fromEntries(Object.entries(req.body.values).map(([key, value]) => [`vitals.${key}`, value]));
   const data = await C.tx([], async session => {
     const visit = await C.lockVisit(visitId, session, ['waiting', 'in_progress']);
-    if ((visit.__v || 1) - 1 !== req.body.expectedVersion) C.fail('Lượt khám vừa được cập nhật thành công.', 409);
+    if ((visit.__v || 1) - 1 !== req.body.expectedVersion) C.fail('Lượt khám vừa được cập nhật. Vui lòng xem bản mới.', 409);
     return C.Visit.findByIdAndUpdate(visitId, { $set: updates }, { session, returnDocument: 'after', runValidators: true }).lean();
   });
   C.response(res, data, 'Đã lưu dấu hiệu sinh tồn.');

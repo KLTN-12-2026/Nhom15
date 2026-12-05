@@ -1,31 +1,64 @@
 import styled from "@emotion/styled";
-import { CardMedia } from "@mui/material";
+import { Box } from "@mui/material";
 import React from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 
-const StyledLogo = styled(CardMedia)(({ theme }) => ({
-  width: "150px",
-  cover: "no-repeat",
-  backgroundSize: "contain",
-  height: theme.spacing(8),
-  marginRight: "10px",
+const StyledLogo = styled(Box)(({ theme }) => ({
+  position: "absolute",
+  top: "24px",
+  left: "35px",
+  zIndex: 10,
+  width: "190px",
+  cursor: "pointer",
+
+  transition: "transform 0.3s ease",
+
+  "&:hover": {
+    transform: "scale(1.03)",
+  },
+
+  [theme.breakpoints.down("md")]: {
+    top: "20px",
+    left: "20px",
+    width: "150px",
+  },
 }));
-function LogoLayout(props) {
+
+function LogoLayout() {
   const navigate = useNavigate();
+
   return (
-    <>
+    <Box
+      sx={{
+        position: "relative",
+        width: "100%",
+        minHeight: "100vh",
+      }}
+    >
       <StyledLogo
-        onClick={() => navigate("/")}
-        style={{
-          cursor: "pointer",
-          position: "fixed",
-          top: "1rem",
-          left: "1rem",
+        component="a"
+        href="/"
+        aria-label="Về trang chủ Hospital Medical Smart"
+        onClick={(e) => {
+          e.preventDefault();
+          navigate("/");
         }}
-        image="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1701511186/Medical-removebg-preview_v5hwdt.png"
-      />
+      >
+        <Box
+          component="img"
+          src="https://res.cloudinary.com/dp44jz9xp/image/upload/v1795604660/biglogo-removebg.png"
+          alt="Hospital Medical Smart"
+          sx={{
+            display: "block",
+            width: "100%",
+            height: "auto",
+            objectFit: "contain",
+          }}
+        />
+      </StyledLogo>
+
       <Outlet />
-    </>
+    </Box>
   );
 }
 

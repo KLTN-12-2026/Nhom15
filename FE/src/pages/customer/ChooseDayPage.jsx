@@ -101,14 +101,14 @@ function ChooseDayPage(props) {
   const [selectedTimeSlot, setSelectedTimeSlot] = useState(null);
   const navigate = useNavigate();
 
-  const { doctor, profile, schedules = [] } = useLocation().state;
+  const { doctor, profile, schedules = [] } = useLocation().state || {};
+  const doctorSchedules = doctor?.doctorSchedules;
   const handleDateChange = (newDate) => {
     setSelectedDate(newDate);
     setConfirmationOpen(true);
 
     const dateStr = dayjs(newDate).format("DD/MM/YYYY");
-    const doctorSchedules = doctor.doctorSchedules;
-    const selectedSchedules = doctorSchedules.filter((schedule) => {
+    const selectedSchedules = (doctorSchedules || []).filter((schedule) => {
       return dayjs(schedule.date).format("DD/MM/YYYY") === dateStr;
     });
     setSelectedSchedules(selectedSchedules);
@@ -123,13 +123,12 @@ function ChooseDayPage(props) {
 
         return dateStr !== enableDate;
       }
-      const doctorSchedules = doctor.doctorSchedules;
-      const isDisable = doctorSchedules.some((schedule) => {
+        const isDisable = (doctorSchedules || []).some((schedule) => {
         return dayjs(schedule.date).format("DD/MM/YYYY") === dateStr;
       });
       return !isDisable;
     },
-    [doctor.doctorSchedules, schedules]
+    [doctorSchedules, schedules]
   );
 
   const handleConfirmationClose = () => {
@@ -140,7 +139,7 @@ function ChooseDayPage(props) {
   };
 
   const handleConfirmationProceed = () => {
-    if (!selectedSchedule) {
+    if (!selectedSchedule || !selectedTimeSlot) {
       enqueueSnackbar("Vui lòng chọn buổi khám và giờ khám", {
         variant: "error",
       });
@@ -148,17 +147,13 @@ function ChooseDayPage(props) {
     }
     setConfirmationOpen(false);
 
-    schedules.push({
-      doctor,
-      schedule: selectedSchedule,
-      timeSlot: selectedTimeSlot,
-    });
+    const nextSchedules = [...schedules, { doctor, schedule: selectedSchedule, timeSlot: selectedTimeSlot }];
     navigate("/confirm-booking-information", {
       state: {
         doctor,
         profile,
         date: selectedDate,
-        schedules,
+        schedules: nextSchedules,
       },
     });
   };
@@ -180,6 +175,7 @@ function ChooseDayPage(props) {
   const handleButtonClick = (buttonName) => {
     setActiveButton(buttonName);
   };
+  if (!doctor || !profile) return <Box p={4}><Button onClick={() => navigate("/choose-patient-profiles")}>Chọn hồ sơ và bác sĩ trước khi chọn ngày khám</Button></Box>;
   return (
     <Box
       sx={{
@@ -381,7 +377,7 @@ function ChooseDayPage(props) {
                     <Typography fontSize={14} fontWeight={500}>
                       {schedule.scheduleSession === "MORNING"
                         ? "Buổi sáng:"
-                        : "Buổi chiều:"}
+                        : schedule.scheduleSession === "AFTERNOON" ? "Buổi chiều:" : "Buổi tối:"}
                     </Typography>
                     <Stack
                       direction={"row"}
@@ -407,7 +403,7 @@ function ChooseDayPage(props) {
                             timeSlot.currentSlot >= timeSlot.maxSlot
                           }
                         >
-                          {getTimeSlotById(timeSlot.timeId)}
+                          {timeSlot.time || getTimeSlotById(timeSlot.timeId)}
                         </CustomButtonChoosen>
                       ))}
                     </Stack>

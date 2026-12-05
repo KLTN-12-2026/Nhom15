@@ -10,7 +10,7 @@ import {
 } from "@mui/material";
 import React from "react";
 import CustomTabPanel from "../../components/Customer/CustomTabPanel";
-import CreateNewProfile from "../../components/Customer/CreateNewProfile";
+import PatientProfileEditor from "../../components/Customer/PatientProfileEditor";
 import FindPatientCode from "../../components/Customer/FindProfile/FindPatientCode";
 import { useLocation } from "react-router-dom";
 
@@ -136,7 +136,7 @@ function CreatProfile(props) {
               </Tabs>
             </Box>
             <CustomTabPanel value={value} index={0}>
-              <CreateNewProfile profile={profile} />
+              <PatientProfileEditor profile={profile} />
             </CustomTabPanel>
             <CustomTabPanel value={value} index={1}>
               <FindPatientCode />

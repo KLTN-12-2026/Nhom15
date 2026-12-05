@@ -1,7 +1,23 @@
 const crypto = require("crypto");
 const User = require("../models/User");
+const Doctor = require("../models/Doctor");
+const mongoose = require("mongoose");
 
-const JWT_SECRET = process.env.JWT_SECRET || "theduck_hospital_secret_2026";
+const JWT_SECRET = process.env.JWT_SECRET;
+if (typeof JWT_SECRET !== 'string' || JWT_SECRET.length < 32) throw new Error('Cần thêm JWT_SECRET ngẫu nhiên, ít nhất 32 ký tự, vào BE/.env. Xem README_DANG_NHAP_VIEN_PHI.md.');
+
+const VALID_ROLES = [
+  "User",
+  "Doctor",
+  "HeadDoctor",
+  "Nurse",
+  "HeadNurse",
+  "LaboratoryTechnician",
+  "Cashier",
+  "Pharmacist",
+  "SupportAgent",
+  "Admin",
+];
 
 const hashPassword = (password) => {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -10,7 +26,7 @@ const hashPassword = (password) => {
 };
 
 const verifyPassword = (password, storedPassword) => {
-  if (!storedPassword || !storedPassword.includes(":")) return false;
+  if (typeof password !== "string" || typeof storedPassword !== "string" || !/^[a-f0-9]{32}:[a-f0-9]{128}$/i.test(storedPassword)) return false;
   const [salt, key] = storedPassword.split(":");
   const hashBuffer = crypto.scryptSync(password, salt, 64);
   const keyBuffer = Buffer.from(key, "hex");
@@ -34,18 +50,21 @@ const signToken = (payload) => {
   return `${header}.${body}.${signature}`;
 };
 
-const verifyToken = (token) => {
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  const [header, body, signature] = parts;
-  const expectedSig = crypto
-    .createHmac("sha256", JWT_SECRET)
-    .update(`${header}.${body}`)
-    .digest("base64url");
-  if (signature !== expectedSig) return null;
-  const decoded = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-  if (decoded.exp && decoded.exp < Math.floor(Date.now() / 1000)) return null;
-  return decoded;
+const verifyToken = token => {
+  try {
+    if (typeof token !== 'string') return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const [header, body, signature] = parts;
+    const metadata = JSON.parse(Buffer.from(header, 'base64url').toString());
+    if (metadata.alg !== 'HS256') return null;
+    const expected = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest();
+    const provided = Buffer.from(signature, 'base64url');
+    if (provided.length !== expected.length || !crypto.timingSafeEqual(expected, provided)) return null;
+    const decoded = JSON.parse(Buffer.from(body, 'base64url').toString());
+    if (!mongoose.isObjectIdOrHexString(decoded.id) || !Number.isFinite(decoded.exp) || decoded.exp <= Math.floor(Date.now() / 1000)) return null;
+    return decoded;
+  } catch (_) { return null; }
 };
 
 const extractToken = (req) => {
@@ -53,109 +72,20 @@ const extractToken = (req) => {
   return authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
 };
 
-// 1. POST /api/auth/check-account-exist
-exports.checkAccountExist = async (req, res) => {
-  try {
-    const { emailOrPhoneNumber, phoneNumber, email } = req.body;
-    const identifier = (emailOrPhoneNumber || phoneNumber || email || "").trim();
+// Đăng ký tài khoản có bước xác minh trước khi tạo User.
+exports.register = (...args) => require('./accountSecurityController').signupRequest(...args);
 
-    if (!identifier) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Vui lòng nhập SĐT hoặc Email" });
-    }
-
-    const user = await User.findOne({
-      $or: [{ phoneNumber: identifier }, { email: identifier.toLowerCase() }],
-    });
-
-    return res.status(200).json({
-      success: true,
-      data: Boolean(user),
-    });
-  } catch (error) {
-    return res
-      .status(500)
-      .json({ success: false, message: "Lỗi máy chủ", error: error.message });
-  }
-};
-
-// 2. POST /api/auth/register
-exports.register = async (req, res) => {
-  try {
-    const { fullName, phoneNumber, email, password, role, nurseType } = req.body;
-
-    if (!fullName || (!phoneNumber && !email)) {
-      return res.status(400).json({
-        success: false,
-        message: "Vui lòng nhập họ tên và số điện thoại hoặc email",
-      });
-    }
-
-    const conditions = [];
-    if (phoneNumber) conditions.push({ phoneNumber: phoneNumber.trim() });
-    if (email) conditions.push({ email: email.trim().toLowerCase() });
-
-    let user = await User.findOne({ $or: conditions });
-
-    if (user && user.password) {
-      return res.status(400).json({
-        success: false,
-        message: "Số điện thoại hoặc Email đã được đăng ký",
-      });
-    }
-
-    const hashedPassword = password ? hashPassword(password) : null;
-
-    if (user) {
-      user.fullName = fullName.trim();
-      if (hashedPassword) user.password = hashedPassword;
-      await user.save();
-    } else {
-      user = await User.create({
-        fullName: fullName.trim(),
-        phoneNumber: phoneNumber ? phoneNumber.trim() : undefined,
-        email: email ? email.trim().toLowerCase() : undefined,
-        password: hashedPassword,
-        role: role || "User",
-        nurseType: nurseType || null,
-      });
-    }
-
-    const token = signToken({ id: user._id, role: user.role });
-
-    return res.status(201).json({
-      success: true,
-      message: "Đăng ký thành công",
-      data: token,
-      user: {
-        id: user._id,
-        fullName: user.fullName,
-        phoneNumber: user.phoneNumber,
-        email: user.email,
-        role: user.role,
-        nurseType: user.nurseType,
-      },
-    });
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Đăng ký thất bại",
-      error: error.message,
-    });
-  }
-};
-
-// 3. POST /api/auth/login-password
+// 2. Đăng nhập (chặn nếu tài khoản bị khóa)
 exports.loginWithPassword = async (req, res) => {
   try {
-    const { emailOrPhoneNumber, phoneNumber, email, password } = req.body;
-    const identifier = (emailOrPhoneNumber || phoneNumber || email || "").trim();
+    const { emailOrPhoneNumber, phoneNumber, password } = req.body;
+    const rawIdentifier = emailOrPhoneNumber || phoneNumber || "";
+    const identifier = typeof rawIdentifier === "string" ? rawIdentifier.trim() : "";
 
-    if (!identifier || !password) {
+    if (!identifier || typeof password !== "string" || !password || password.length > 128) {
       return res.status(400).json({
         success: false,
-        message: "Vui lòng nhập tài khoản và mật khẩu",
+        message: "Vui lòng nhập số điện thoại và mật khẩu",
       });
     }
 
@@ -166,24 +96,33 @@ exports.loginWithPassword = async (req, res) => {
     if (!user || !verifyPassword(password, user.password)) {
       return res.status(401).json({
         success: false,
-        message: "Tài khoản hoặc mật khẩu không chính xác",
+        message: "Số điện thoại hoặc mật khẩu không chính xác",
       });
     }
 
-    const token = signToken({ id: user._id, role: user.role });
+    if (user.isLocked) {
+      return res.status(403).json({
+        success: false,
+        message: "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ Quản trị viên!",
+      });
+    }
+
+    await User.findByIdAndUpdate(user._id,{$set:{lastLoginAt:new Date()}});
+    req.user = user;
+    const token = signToken({ id: user._id, role: user.role, ver: user.tokenVersion || 0 });
 
     return res.status(200).json({
       success: true,
       message: "Đăng nhập thành công",
       data: token,
+      isFirstLogin: user.isFirstLogin,
       user: {
         id: user._id,
         fullName: user.fullName,
         phoneNumber: user.phoneNumber,
-        email: user.email,
         role: user.role,
         nurseType: user.nurseType,
-        avatar: user.avatar,
+        isFirstLogin: user.isFirstLogin,
       },
     });
   } catch (error) {
@@ -195,86 +134,8 @@ exports.loginWithPassword = async (req, res) => {
   }
 };
 
-// 4. POST /api/auth/send-otp
-exports.sendOTP = async (req, res) => {
-  try {
-    const { emailOrPhoneNumber, phoneNumber, email } = req.body;
-    const identifier = (emailOrPhoneNumber || phoneNumber || email || "").trim();
-
-    if (!identifier) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Vui lòng nhập SĐT hoặc Email" });
-    }
-
-    // Mã OTP mặc định 123456 để test môi trường đồ án
-    return res.status(200).json({
-      success: true,
-      message: "Đã gửi mã OTP (Mã test: 123456)",
-      data: "123456",
-    });
-  } catch (error) {
-    return res
-      .status(500)
-      .json({ success: false, message: "Gửi OTP thất bại", error: error.message });
-  }
-};
-
-// 5. POST /api/auth/login-otp
-exports.loginWithOTP = async (req, res) => {
-  try {
-    const { emailOrPhoneNumber, phoneNumber, email, otp } = req.body;
-    const identifier = (emailOrPhoneNumber || phoneNumber || email || "").trim();
-
-    if (!identifier || !otp) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Vui lòng nhập tài khoản và mã OTP" });
-    }
-
-    const user = await User.findOne({
-      $or: [{ phoneNumber: identifier }, { email: identifier.toLowerCase() }],
-    });
-
-    if (!user) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Tài khoản chưa được đăng ký" });
-    }
-
-    const token = signToken({ id: user._id, role: user.role });
-
-    return res.status(200).json({
-      success: true,
-      message: "Đăng nhập OTP thành công",
-      data: token,
-    });
-  } catch (error) {
-    return res
-      .status(500)
-      .json({ success: false, message: "Đăng nhập OTP thất bại", error: error.message });
-  }
-};
-
-// 6. GET /api/auth/check-token
-exports.checkToken = async (req, res) => {
-  const token = extractToken(req);
-  const decoded = token ? verifyToken(token) : null;
-
-  if (!decoded) {
-    return res
-      .status(401)
-      .json({ success: false, message: "Token không hợp lệ" });
-  }
-
-  return res.status(200).json({
-    success: true,
-    data: decoded,
-  });
-};
-
-// 7. GET /api/auth/check-info
-exports.checkInfo = async (req, res) => {
+// 3. Đổi mật khẩu lần đầu
+exports.changeFirstPassword = async (req, res) => {
   try {
     const token = extractToken(req);
     const decoded = token ? verifyToken(token) : null;
@@ -282,30 +143,340 @@ exports.checkInfo = async (req, res) => {
     if (!decoded) {
       return res
         .status(401)
-        .json({ success: false, message: "Chưa đăng nhập" });
+        .json({ success: false, message: "Phiên đăng nhập không hợp lệ" });
     }
 
-    const user = await User.findById(decoded.id).select("-password");
+    const { newPassword } = req.body;
+    if (typeof newPassword !== "string" || newPassword.trim().length < 6 || newPassword.length > 128) {
+      return res.status(400).json({
+        success: false,
+        message: "Mật khẩu mới phải có ít nhất 6 ký tự",
+      });
+    }
+
+    const user = await User.findOne({ _id: decoded.id, isLocked: false });
     if (!user) {
       return res
         .status(404)
-        .json({ success: false, message: "Không tìm thấy người dùng" });
+        .json({ success: false, message: "Không tìm thấy tài khoản" });
+    }
+
+    if ((decoded.ver || 0) !== (user.tokenVersion || 0)) return res.status(401).json({message:"Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại."});
+    req.user = user;
+    user.password = hashPassword(newPassword.trim());
+    if (!user.isFirstLogin) return res.status(409).json({ message: "Mật khẩu lần đầu đã được đổi. Dùng chức năng Đổi mật khẩu trong tài khoản." });
+    user.isFirstLogin = false;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Đổi mật khẩu thành công!",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi đổi mật khẩu",
+      error: error.message,
+    });
+  }
+};
+
+// 4. Kiểm tra token & thông tin user
+exports.checkToken = async (req, res) => {
+  try {
+    const token = extractToken(req);
+    const decoded = token ? verifyToken(token) : null;
+
+    if (!decoded) {
+      return res
+        .status(401)
+        .json({ success: false, message: "Token không hợp lệ hoặc đã hết hạn" });
+    }
+
+    const user = await User.findById(decoded.id).select("-password");
+    if (user && (decoded.ver || 0) !== (user.tokenVersion || 0)) return res.status(401).json({ message: "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại." });
+    if (!user || user.isLocked) {
+      return res
+        .status(403)
+        .json({ success: false, message: "Tài khoản không tồn tại hoặc đã bị khóa" });
     }
 
     return res.status(200).json({
       success: true,
       data: {
-        fullName: user.fullName,
+        id: user._id,
         role: user.role,
+        fullName: user.fullName,
         nurseType: user.nurseType,
-        avatar: user.avatar,
-        phoneNumber: user.phoneNumber,
-        email: user.email,
+        isFirstLogin: user.isFirstLogin,
+        avatar: user.avatar || null,
       },
     });
   } catch (error) {
-    return res
-      .status(500)
-      .json({ success: false, message: "Lỗi máy chủ", error: error.message });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
+
+exports.checkInfo = async (req, res) => {
+  try {
+    const token = extractToken(req);
+    const decoded = token ? verifyToken(token) : null;
+    if (!decoded) {
+      return res.status(401).json({ success: false, message: "Chưa đăng nhập" });
+    }
+
+    const user = await User.findById(decoded.id).select("-password");
+    if (!user || user.isLocked) {
+      return res.status(401).json({ success: false, message: "Phiên đăng nhập không còn hợp lệ" });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: user,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// =========================================================================
+// 5. QUẢN LÝ TÀI KHOẢN (Lấy danh sách, Khóa/Mở khóa, Đổi MK, Phân quyền)
+// =========================================================================
+
+// Lấy danh sách tài khoản (hỗ trợ tìm theo tên/SĐT và lọc theo role hoặc trạng thái khóa)
+exports.getAllAccounts = async (req, res) => {
+  try {
+    const { search, role, isLocked } = req.query;
+    const filter = {};
+
+    if (search && search.trim()) {
+      const keyword = search.trim();
+      filter.$or = [
+        { fullName: { $regex: keyword, $options: "i" } },
+        { phoneNumber: { $regex: keyword, $options: "i" } },
+      ];
+    }
+
+    if (role && role !== "ALL") {
+      filter.role = role;
+    }
+
+    if (isLocked === "true" || isLocked === "false") {
+      filter.isLocked = isLocked === "true";
+    }
+
+    const users = await User.find(filter).select("-password").sort({ createdAt: -1 });
+    return res.status(200).json({
+      success: true,
+      data: users,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Khóa hoặc mở khóa tài khoản
+exports.toggleLockAccount = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!mongoose.isObjectIdOrHexString(userId)) return res.status(400).json({ message: 'Mã tài khoản không hợp lệ.' });
+    const user = await User.findById(userId);
+
+    if (!user) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy tài khoản" });
+    }
+
+    if (String(user._id) === String(req.user._id) && req.body.isLocked !== false) return res.status(409).json({ message: 'Không thể tự khóa tài khoản đang sử dụng.' });
+    // Đảo trạng thái khóa (hoặc nhận giá trị isLocked cụ thể từ body nếu truyền lên)
+    user.isLocked =
+      typeof req.body.isLocked === "boolean" ? req.body.isLocked : !user.isLocked;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: user.isLocked
+        ? `Đã khóa tài khoản ${user.fullName} (${user.phoneNumber})`
+        : `Đã mở khóa tài khoản ${user.fullName} (${user.phoneNumber})`,
+      data: {
+        id: user._id,
+        fullName: user.fullName,
+        phoneNumber: user.phoneNumber,
+        isLocked: user.isLocked,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Thay đổi / Cấp lại mật khẩu cho tài khoản
+exports.adminChangePassword = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!mongoose.isObjectIdOrHexString(userId)) return res.status(400).json({ message: 'Mã tài khoản không hợp lệ.' });
+    const { newPassword, requireFirstLoginChange = true } = req.body;
+
+    const passwordToSet = typeof newPassword === "string" ? newPassword.trim() : "";
+    if (passwordToSet.length < 8 || passwordToSet.length > 128 || !/[A-Za-z]/.test(passwordToSet) || !/\d/.test(passwordToSet)) {
+      return res.status(400).json({
+        success: false,
+        message: "Mật khẩu mới cần 8–128 ký tự, gồm chữ và số",
+      });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy tài khoản" });
+    }
+
+    user.password = hashPassword(passwordToSet);
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    user.isFirstLogin = Boolean(requireFirstLoginChange);
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Đã cập nhật mật khẩu mới cho tài khoản ${user.phoneNumber}`,
+      data: {
+        id: user._id,
+        phoneNumber: user.phoneNumber,
+        isFirstLogin: user.isFirstLogin,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Không đưa thông tin kết nối, token, mật khẩu hoặc giá trị bị trùng ra thông báo.
+function roleUpdateError(error, res) {
+  if (error instanceof require('../utils/care').CareError) {
+    return res.status(error.status).json({ message: error.message, code: 'ROLE_UPDATE_REJECTED' });
+  }
+  const reference = crypto.randomBytes(6).toString('hex').toUpperCase();
+  const redact = value => String(value || '')
+    .replace(/mongodb(?:\+srv)?:\/\/[^\s"']+/gi, '[MONGODB_URI]')
+    .replace(/Bearer\s+[^\s"']+/gi, 'Bearer [TOKEN]')
+    .replace(/(password|token|secret)(["']?\s*[:=]\s*["']?)[^\s,;}"']+/gi, '$1$2[REDACTED]')
+    .slice(0, 800);
+  const fields = Object.keys(error.errors || {});
+  // Chỉ ghi tên trường và loại lỗi; không ghi error object/doc chứa tài khoản.
+  console.error('[PHAN_QUYEN]', JSON.stringify({
+    reference, name: error.name, code: error.code, codeName: error.codeName,
+    fields, indexes: Object.keys(error.keyPattern || {}),
+    detail: error.name === 'ValidationError' ? 'Schema validation failed' : error.code === 11000 ? 'Duplicate index key' : redact(error.message)
+  }));
+  let status = 500, code = 'ROLE_UPDATE_FAILED';
+  let message = 'Không thể lưu quyền. Cần xem chi tiết lỗi ở terminal BE.';
+  if (error.name === 'ValidationError' || error.name === 'CastError') {
+    status = 400; code = 'ROLE_PROFILE_INVALID';
+    const labels = { fullName: 'họ tên', phoneNumber: 'số điện thoại tài khoản', phone: 'số điện thoại bác sĩ', email: 'email', specialty: 'chuyên khoa', doctorCode: 'mã bác sĩ', userId: 'liên kết tài khoản', role: 'vai trò', nurseType: 'loại điều dưỡng' };
+    const readable = fields.map(field => labels[field] || 'thông tin hồ sơ');
+    message = `Dữ liệu tài khoản hoặc bác sĩ không hợp lệ${readable.length ? ': ' + [...new Set(readable)].join(', ') : ''}. Hãy kiểm tra và bổ sung hồ sơ.`;
+  } else if (error.code === 11000) {
+    status = 409; code = 'ROLE_PROFILE_DUPLICATE';
+    const index = Object.keys(error.keyPattern || {});
+    message = index.includes('userId') ? 'Tài khoản này đã được liên kết với hồ sơ bác sĩ. Hãy tải lại và chọn hồ sơ đã liên kết.'
+      : index.includes('doctorCode') ? 'Mã bác sĩ bị trùng. Hãy tải lại danh sách và thử lại.'
+      : index.includes('email') ? 'Email bị trùng theo chỉ mục MongoDB hiện có. Cần kiểm tra dữ liệu và chỉ mục trước khi lưu quyền.'
+      : 'Thông tin bị trùng theo chỉ mục MongoDB hiện có. Cần kiểm tra dữ liệu và chỉ mục trước khi lưu quyền.';
+  } else if (error.name === 'VersionError' || error.name === 'DocumentNotFoundError') {
+    status = 409; code = 'ROLE_PROFILE_CHANGED';
+    message = 'Tài khoản hoặc hồ sơ bác sĩ vừa thay đổi hoặc không còn tồn tại. Hãy tải lại danh sách rồi thử lại.';
+  } else if (error.code === 13 || error.codeName === 'Unauthorized') {
+    status = 503; code = 'ROLE_DATABASE_PERMISSION';
+    message = 'Tài khoản kết nối MongoDB chưa có đủ quyền ghi dữ liệu hoặc tạo chỉ mục. Cần kiểm tra quyền truy cập database.';
+  } else if ([20, 263].includes(error.code)) {
+    status = 503; code = 'ROLE_TRANSACTION_UNSUPPORTED';
+    message = 'Kết nối MongoDB hiện tại không hỗ trợ giao dịch cần thiết. Hãy kiểm tra cấu hình replica set hoặc cluster đang kết nối.';
+  } else if ([85, 86].includes(error.code)) {
+    status = 409; code = 'ROLE_INDEX_CONFLICT';
+    message = 'Chỉ mục MongoDB hiện có không khớp với cấu hình hồ sơ. Cần kiểm tra chỉ mục trước khi lưu quyền.';
+  } else if (error.hasErrorLabel?.('UnknownTransactionCommitResult')) {
+    status = 503; code = 'ROLE_COMMIT_UNCONFIRMED';
+    message = 'Chưa xác nhận được kết quả lưu quyền. Hãy tải lại tài khoản và kiểm tra vai trò, hồ sơ đã liên kết trước khi thao tác lại.';
+  } else if (['MongoNetworkError', 'MongoServerSelectionError', 'MongooseServerSelectionError'].includes(error.name)) {
+    status = 503; code = 'ROLE_DATABASE_UNAVAILABLE';
+    message = 'Chưa kết nối được MongoDB để lưu quyền. Hãy kiểm tra kết nối của BE.';
+  }
+  return res.status(status).json({ message: `${message} Mã kiểm tra: ${reference}.`, code, reference });
+}
+
+// Phân quyền và liên kết hồ sơ bác sĩ trong cùng giao dịch.
+exports.updateUserRole = async (req, res) => {
+  try {
+    // Giữ kiểm tra Admin cả khi route được ghép thiếu middleware session.
+    const actor = req.user || await exports.resolveSession(req);
+    if (!actor) return res.status(401).json({ message: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.', code: 'ROLE_LOGIN_REQUIRED' });
+    if (actor.role !== 'Admin') return res.status(403).json({ message: 'Chỉ quản trị viên được phân quyền tài khoản.', code: 'ROLE_ADMIN_REQUIRED' });
+    if (actor.isFirstLogin) return res.status(403).json({ message: 'Vui lòng đổi mật khẩu lần đầu trước khi phân quyền.', code: 'CHANGE_PASSWORD_REQUIRED' });
+    const { userId } = req.params;
+    const { role, nurseType, doctorId, specialty } = req.body || {};
+    if (!mongoose.isObjectIdOrHexString(userId) || !VALID_ROLES.includes(role)) return res.status(400).json({ message: 'Mã tài khoản hoặc vai trò không hợp lệ.' });
+    if (String(userId) === String(actor._id) && role !== 'Admin') return res.status(409).json({ message: 'Không thể tự bỏ quyền quản trị viên của tài khoản đang sử dụng.' });
+    if (['Nurse', 'HeadNurse'].includes(role) && nurseType && !['CLINICAL_NURSE', 'INPATIENT_NURSE'].includes(nurseType)) return res.status(400).json({ message: 'Loại điều dưỡng không hợp lệ.' });
+    const C = require('../utils/care');
+    const result = await C.tx([User, Doctor], async session => {
+      const user = await User.findById(userId).session(session);
+      if (!user) C.fail('Không tìm thấy tài khoản.', 404);
+      // .save uses optimistic version match, preventing concurrent role updates from producing stale links.
+      const linked = await Doctor.findOne({ userId: user._id }).session(session);
+      let doctor = linked;
+      if (['Doctor', 'HeadDoctor'].includes(role)) {
+        if (linked && !linked.isActive) C.fail('Hồ sơ bác sĩ đang ngừng hoạt động. Hãy khôi phục trong danh mục bác sĩ trước.', 409);
+        if (doctorId) {
+          if (!mongoose.isObjectIdOrHexString(doctorId)) C.fail('Mã hồ sơ bác sĩ không hợp lệ.');
+          if (linked && String(linked._id) !== String(doctorId)) C.fail('Tài khoản đã liên kết hồ sơ bác sĩ khác. Hãy giữ hồ sơ hiện có để bảo toàn lịch sử.', 409);
+          doctor = await Doctor.findById(doctorId).session(session);
+          if (!doctor) C.fail('Không tìm thấy hồ sơ bác sĩ.', 404);
+          if (doctor.userId && String(doctor.userId) !== String(user._id)) C.fail('Hồ sơ bác sĩ đã thuộc tài khoản khác.', 409);
+          if (!doctor.isActive) C.fail('Hồ sơ bác sĩ đang ngừng hoạt động. Hãy khôi phục trong danh mục bác sĩ trước.', 409);
+          doctor.userId = user._id;
+          await doctor.save({ session });
+        } else if (!linked) {
+          if (typeof specialty !== 'string' || !specialty.trim() || specialty.trim().length > 150) C.fail('Chọn hồ sơ bác sĩ có sẵn hoặc nhập chuyên khoa để tạo hồ sơ mới.');
+          [doctor] = await Doctor.create([{ userId: user._id, doctorCode: `BS${crypto.randomBytes(8).toString('hex').toUpperCase()}`, fullName: user.fullName, phone: user.phoneNumber, email: user.email, specialty: specialty.trim(), isActive: true }], { session });
+        }
+      }
+      user.role = role;
+      user.nurseType = ['Nurse', 'HeadNurse'].includes(role) ? nurseType || 'CLINICAL_NURSE' : null;
+      await user.save({ session });
+      return { id: user._id, fullName: user.fullName, phoneNumber: user.phoneNumber, role: user.role, nurseType: user.nurseType, doctorId: doctor?._id || null };
+    });
+    res.json({ success: true, message: 'Đã cập nhật quyền và liên kết hồ sơ.', data: result });
+  } catch (error) {
+    return roleUpdateError(error, res);
+  }
+};
+exports.doctorProfiles = async (req, res) => {
+  try {
+    const profiles = await Doctor.find().select('doctorCode fullName specialty userId isActive phone').sort({ fullName: 1 }).lean();
+    res.json({ success: true, data: profiles });
+  } catch (_) { res.status(500).json({ message: 'Chưa tải được danh sách bác sĩ.' }); }
+};
+// Dùng lại phiên đăng nhập hiện có cho hồ sơ bệnh nhân và lịch sử khám.
+exports.resolveSession = async req => {
+  const token = extractToken(req);
+  const decoded = token ? verifyToken(token) : null;
+  if (!decoded || !require('mongoose').isObjectIdOrHexString(decoded.id)) return null;
+  const user = await User.findById(decoded.id).select('-password').lean();
+  return user && !user.isLocked && (decoded.ver || 0) === (user.tokenVersion || 0) ? user : null;
+};
+
+exports.accountDetail = async (req, res) => {
+  try {
+    if (!mongoose.isObjectIdOrHexString(req.params.userId)) return res.status(400).json({ message: 'Mã tài khoản không hợp lệ.' });
+    const user = await User.findById(req.params.userId).select('-password').lean();
+    if (!user) return res.status(404).json({ message: 'Không tìm thấy tài khoản.' });
+    res.json({ success: true, data: { ...user, userId: user._id, deleted: user.isLocked } });
+  } catch (_) { res.status(500).json({ message: 'Chưa tải được thông tin tài khoản.' }); }
+};
+
+exports.hashPassword = hashPassword;
+exports.verifyPassword = verifyPassword;
+
+exports.signToken = signToken;

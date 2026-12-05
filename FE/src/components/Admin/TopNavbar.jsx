@@ -21,7 +21,7 @@ function TopNavbar(props) {
   const { onDrawerClick } = props;
   const lgUp = useMediaQuery((theme) => theme.breakpoints.up("lg")); // Sử dụng useMediaQuery để lấy ra giá trị của màn hình hiện tại
   const accountPopover = usePopover(); // Sử dụng usePopover để lấy ra giá trị của popover
-  const name = "Bệnh viện The Duck Hospital";
+  const name = "Bệnh viện Hospital Medical Smart";
 
   return (
     <>
@@ -72,7 +72,7 @@ function TopNavbar(props) {
             >
               {name}
             </Typography>
-            <Tooltip title={"The Duck Hospital"}>
+            <Tooltip title={"Hospital Medical Smart"}>
               <IconButton
                 onClick={accountPopover.handleOpen}
                 ref={accountPopover.anchorRef}

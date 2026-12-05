@@ -121,7 +121,7 @@ function ChooseDoctorPage(props) {
       navigate("/choose-patient-profiles");
     }
 //   thêm dòng này để set schedules từ location state nếu có, nếu không thì set thành mảng rỗng. 
-    setSchedules(location.state.schedules || []);
+    setSchedules(location.state?.schedules || []);
   }, [location, navigate]);
 
   const breakcrumbs = [

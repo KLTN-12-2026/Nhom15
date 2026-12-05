@@ -59,6 +59,8 @@ import HistoryPage from "../pages/customer/HistoryPage";
 import VerifyInformation from "../pages/customer/VerifyInformation";
 import FindPatientIdPage from "../pages/customer/FindPatientIdPage";
 import IntroducePage from "../pages/customer/IntroducePage";
+import ProcessPage from "../pages/customer/ProcessPage";
+import FAQPage from "../pages/customer/FAQPage";
 import SupportPage from "../pages/customer/SupportPage";
 import ChatPage from "../pages/SupportAgent/ChatPage";
 import SupportAgentLayout from "../layouts/SupportAgentLayout";
@@ -76,12 +78,13 @@ import HospitalizationDetails from "../pages/Nurse/Hospitalization/Hospitalizati
 import PleaseChooseRoom from "../pages/Nurse/Hospitalization/PleaseChooseRoom";
 import DoctorScheduleLayout from "../layouts/DoctorScheduleLayout";
 
+
 const LoadComponent = (Component) => (props) =>
-  (
-    <React.Suspense fallback={<Loading />}>
-      <Component {...props} />
-    </React.Suspense>
-  );
+(
+  <React.Suspense fallback={<Loading />}>
+    <Component {...props} />
+  </React.Suspense>
+);
 
 const NotFound = LoadComponent(React.lazy(() => import("../pages/Page404")));
 
@@ -99,6 +102,16 @@ function Router(props) {
           path: "/introduce",
           element: <IntroducePage />,
         },
+
+        {
+          path: "/process",
+          element: <ProcessPage />,
+        },
+        {
+          path: "/faq",
+          element: <FAQPage />,
+        },
+
         {
           path: "/support",
           element: <SupportPage />,
@@ -124,6 +137,7 @@ function Router(props) {
           path: "/edit-profile",
           element: <CreateProfile />,
         },
+
         {
           path: "/choose-doctor",
           element: <ChooseDoctorPage />,
@@ -132,7 +146,6 @@ function Router(props) {
           path: "/choose-date",
           element: <ChooseDayPage />,
         },
-
         {
           path: "/confirm-booking-information",
           element: <ConfirmBookingInformation />,
@@ -394,7 +407,7 @@ function Router(props) {
 
     {
       path: "/admin",
-      element: <AdminLayout />,
+      element: <ProtectedLayout forRole={["Admin"]}><AdminLayout /></ProtectedLayout>,
       children: [
         {
           path: "analytics/general",

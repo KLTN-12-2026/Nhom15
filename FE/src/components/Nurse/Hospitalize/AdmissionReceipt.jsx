@@ -79,8 +79,8 @@ const contacts = [
     ),
     width: "170px",
     value: [
-      { name: "theduckhospitalgmailcom" },
-      { name: "the-duck-hospital.web.app" },
+      { name: "HospitalMedicalSmartgmailcom" },
+      { name: "hospital-medical-smart.web.app" },
     ],
   },
   {
@@ -168,7 +168,7 @@ function AdmissionReceipt() {
               alignItems={"start"}
             >
               <CardMedia
-                src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1701511186/Medical-removebg-preview_v5hwdt.png"
+                src="https://res.cloudinary.com/dp44jz9xp/image/upload/v1795604660/biglogo-removebg.png"
                 alt="logo"
                 component="img"
                 sx={{ width: "150px", objectFit: "contain", margin: "auto 0" }}
@@ -535,7 +535,7 @@ function AdmissionReceipt() {
                   Mọi thắc mắc liên hệ:
                 </TypographyCustom>
                 <TypographyCustom>- Điều dưỡng tại phòng khám</TypographyCustom>
-                <TypographyCustom>- theduckhotro@gmail.com</TypographyCustom>
+                <TypographyCustom>- HMShotro@gmail.com</TypographyCustom>
               </Stack>
               <Stack
                 direction={"column"}
@@ -573,7 +573,7 @@ function AdmissionReceipt() {
             }}
           >
             <Typography fontSize={"12px"}>
-              Cảm ơn bạn đã sử dụng dịch vụ của The Duck Hospital
+              Cảm ơn bạn đã sử dụng dịch vụ của Hospital Medical Smart
             </Typography>
           </Grid>
         </Box>

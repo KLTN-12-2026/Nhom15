@@ -29,7 +29,7 @@ const schema = new mongoose.Schema({
   doctorId: ref('Doctor'), labTestId: ref('LabTest'),
   testSnapshot: { type: snapshotSchema, required: true },
   note: { type: String, maxlength: 2000, default: '' },
-  status: { type: String, enum: ['pending', 'completed', 'cancelled'], required: true, default: 'pending' },
+  status: { type: String, enum: ['pending', 'in_progress', 'completed', 'cancelled'], required: true, default: 'pending' },
   version: { type: Number, required: true, min: 0, validate: Number.isSafeInteger, default: 0 },
   isAbnormal: { type: Boolean, default: null },
   result: { type: resultSchema, default: undefined },

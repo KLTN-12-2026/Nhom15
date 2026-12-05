@@ -48,7 +48,7 @@ function PropertyName(props) {
 function Property(props) {
   const { icon, propName, value } = props;
   const displayValue =
-    propName === "Chuyên khoa:" ? value.toUpperCase() : value;
+    propName === "Chuyên khoa:" ? (value || "Chưa có thông tin").toUpperCase() : value;
   return (
     <Stack direction={"row"}>
       <PropertyName icon={icon} name={propName} />

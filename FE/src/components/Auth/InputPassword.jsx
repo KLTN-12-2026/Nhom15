@@ -257,7 +257,7 @@ function InputPassword(props) {
                 cursor: "pointer",
               }}
             >
-              Quên mật khẩu?
+              <a href="/account/recover" style={{ color: "inherit", textDecoration: "none" }}>Quên mật khẩu?</a>
             </Typography>
           </Grid>
         </Grid>

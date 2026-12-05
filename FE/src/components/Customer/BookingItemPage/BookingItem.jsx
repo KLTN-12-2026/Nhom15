@@ -82,7 +82,7 @@ function BookingItem(props, ref) {
                 marginBottom: "5px",
               }}
             >
-              The Duck Hospital
+              Hospital Medical Smart
             </Typography>
             <Typography
               variant="body1"
@@ -307,7 +307,7 @@ function BookingItem(props, ref) {
                     color: "#00b5f1",
                   }}
                 >
-                  The Duck Hospital
+                  Hospital Medical Smart
                 </span>
               </Typography>
               <Box

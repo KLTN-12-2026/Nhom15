@@ -1,24 +1,18 @@
-1. lệnh chạy BE server npm run dev 
-2. chạy teminal mới
-3. khỏi tạo các biến 
-$baseUrl = "http://localhost:5000"
-$patientId = "6ae9dc0959e2b1c666580839"
-$doctorId = "6afae1f17a839542a1702cb6"
-$visitId = "6afae2347a839542a1702cb7"
+# Hospital Management API
 
-id là để thử không phải mặc định
+BE dùng Express/Mongoose, app.js đăng ký route và server.js kết nối MongoDB rồi lắng nghe cổng HTTP. Các route đặt theo nghiệp vụ.
 
-4. kiểm tra server có đang chạy không bằng lệnh  
-Invoke-RestMethod -Uri "$baseUrl/" -Method Get
+Đọc **../README_HOAN_THIEN_CHUC_NANG.md** để ghép đủ FE/BE, cấu hình .env theo .env.example, tạo tài khoản và thử từng luồng.
 
-5. xem danh sách bệnh nhân 
-Invoke-RestMethod -Uri "$baseUrl/api/patients" -Method Get |
-    ConvertTo-Json -Depth 10
+```powershell
+npm install
+npm run dev
+```
 
-6. xem danh sách bác sĩ
-Invoke-RestMethod -Uri "$baseUrl/api/doctors" -Method Get |
-    ConvertTo-Json -Depth 10
+```powershell
+npm test
+```
 
-7. xem chi tiết lượt khám đã lưu
-Invoke-RestMethod -Uri "$baseUrl/api/visits/$visitId" -Method Get |
-    ConvertTo-Json -Depth 10
+Kiểm tra tự động dùng kho dữ liệu giả lập, không kết nối Atlas hay gọi dịch vụ gửi mã/AI thật. Tài khoản hiện có dùng mật khẩu; tài khoản mới cần xác minh qua kênh đã cấu hình.
+
+Collections được tạo khi dùng model. Không cần lệnh SQL tạo bảng hoặc syncIndexes. Giữ BE/assets/fonts để xuất PDF tiếng Việt.

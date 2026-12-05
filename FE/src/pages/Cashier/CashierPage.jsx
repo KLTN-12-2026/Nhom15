@@ -83,7 +83,7 @@ function CashierPage() {
         <StyledLogo
           onClick={() => navigate("/")}
           style={{ cursor: "pointer" }}
-          image="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1701511186/Medical-removebg-preview_v5hwdt.png"
+          image="https://res.cloudinary.com/dp44jz9xp/image/upload/v1795604660/biglogo-removebg.png"
         />
         <SearchPaymentCode
           value={paymentCode}

@@ -29,7 +29,7 @@ function HomePage() {
     <Panel sx={{ mb: 3 }}>
       <Grid container spacing={2} alignItems="center">
         <Grid item xs={12} md={8}>
-          <Typography variant="overline" color="primary">The Duck Hospital</Typography>
+          <Typography variant="overline" color="primary">Hospital Medical Smart</Typography>
           <Typography variant="h4" component="h1" fontWeight={700} sx={{ my: 2 }}>Tiếp nhận và khám bệnh<br />trên cùng một lượt khám</Typography>
           <Typography color="text.secondary" sx={{ maxWidth: 650, mb: 3 }}>Tìm hoặc tạo hồ sơ bệnh nhân, phân bác sĩ phụ trách, ghi dấu hiệu sinh tồn và theo dõi trạng thái khám. Dữ liệu được lưu tại BE của nhóm.</Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}><Button component={Link} to="/reception" variant="contained" size="large">Tiếp nhận bệnh nhân</Button><Button component={Link} to="/doctor" variant="outlined" size="large">Xem lượt khám</Button></Stack>
@@ -48,7 +48,7 @@ function Shell() {
   return <Box className="hospital-workflow">
     <Box component="header" sx={{ bgcolor: '#fff', borderBottom: '1px solid #dce8ef', position: 'sticky', top: 0, zIndex: 1100 }}>
       <Container maxWidth="xl"><Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2} py={2}>
-        <Box component={Link} to="/" sx={{ color: 'primary.dark' }}><Typography fontWeight={800} fontSize={{ xs: '1rem', sm: '1.2rem' }}>THE DUCK HOSPITAL</Typography><Typography variant="caption" color="text.secondary">Cổng nghiệp vụ khám bệnh</Typography></Box>
+        <Box component={Link} to="/" sx={{ color: 'primary.dark' }}><Typography fontWeight={800} fontSize={{ xs: '1rem', sm: '1.2rem' }}>Hospital Medical Smart</Typography><Typography variant="caption" color="text.secondary">Cổng nghiệp vụ khám bệnh</Typography></Box>
         <Chip size="small" label="Bản phát triển" variant="outlined" color="primary" />
       </Stack></Container>
     </Box>
@@ -78,7 +78,7 @@ function Shell() {
           <Alert severity="info" sx={{ mt: 4 }}>Bản kết nối hiện tại chưa tích hợp đăng nhập và phân quyền tài khoản. Các khu vực trên dùng để kiểm tra quy trình với API đã có.</Alert>
         </Box>
       </Box>
-      <Box component="footer" sx={{ borderTop: '1px solid #dce8ef', mt: 5, pt: 2 }}><Typography variant="body2" color="text.secondary">The Duck Hospital · Quản lý bệnh viện và hỗ trợ khám chữa bệnh</Typography></Box>
+      <Box component="footer" sx={{ borderTop: '1px solid #dce8ef', mt: 5, pt: 2 }}><Typography variant="body2" color="text.secondary">Hospital Medical Smart · Quản lý bệnh viện và hỗ trợ khám chữa bệnh</Typography></Box>
     </Container>
   </Box>;
 }

@@ -48,6 +48,7 @@ exports.createVisit = async (req, res) => {
       });
     }
     // tạo lượt khám
+    if (['Doctor','HeadDoctor'].includes(req.user?.role) && !await Doctor.exists({_id:body.doctorId,userId:req.user._id})) return res.status(403).json({message:'Chỉ tạo lượt khám cho bác sĩ đã liên kết với tài khoản của bạn.'});
     const visit = await Visit.create({
       patientId: body.patientId,
       doctorId: body.doctorId,
@@ -78,7 +79,7 @@ exports.updateVitals = async (req, res) => {
     const updates = Object.fromEntries(Object.entries(req.body).map(([k, v]) => [`vitals.${k}`, v]));
     const visit = await Visit.findOneAndUpdate(
       { _id: req.params.id, status: { $in: ['waiting', 'in_progress'] } },
-      { $set: updates }, { returnDocument: 'after', runValidators: true }
+      { $set: updates, $inc: { __v: 1 } }, { returnDocument: 'after', runValidators: true }
     );
     if (!visit) {
       const exists = await Visit.exists({ _id: req.params.id });
@@ -124,7 +125,7 @@ exports.getVisits = async (req, res) => {
             });
         }
 
-        const filter = {};
+        let filter = {};
 
         if (patientId !== undefined) {
             if (!validId(patientId)) {
@@ -163,6 +164,7 @@ exports.getVisits = async (req, res) => {
         const pageNumber = Number(page);
         const pageSize = Number(limit);
 
+        filter = await require('../utils/clinicalAccess').visitFilter(req.user,filter);
         const [visits, total] = await Promise.all([
             Visit.find(filter)
                 .populate(
@@ -197,87 +199,34 @@ exports.getVisits = async (req, res) => {
 
 // Cập nhật trạng thái lượt khám
 exports.updateVisitStatus = async (req, res) => {
-    try {
-        if (!validId(req.params.id)) {
-            return res.status(400).json({
-                message: 'ID lượt khám không hợp lệ.'
-            });
+  const error = onlyKeys(req.body, ['status']);
+  if (error) return res.status(400).json({ message: error });
+  const status = req.body.status;
+  if (['in_progress', 'completed'].includes(status)) {
+    req.params.visitId = req.params.id; req.body = {};
+    return require('./careClinicalController')[status === 'in_progress' ? 'start' : 'complete'](req, res);
+  }
+  const C = require('../utils/care');
+  try {
+    if (status !== 'cancelled') return res.status(400).json({ message: 'Trạng thái không hợp lệ.' });
+    const visitId = C.id(req.params.id, 'Mã lượt khám');
+    const { Booking, DoctorSchedule } = require('../utils/bookingVisits');
+    const data = await C.tx([Booking, DoctorSchedule], async session => {
+      const visit = await C.lockVisit(visitId, session, ['waiting', 'in_progress'], false);
+      const saved = await Visit.findByIdAndUpdate(visitId, { $set: { status: 'cancelled' } }, { session, returnDocument: 'after' }).lean();
+      if (visit.bookingId) {
+        const booking = await Booking.findOneAndUpdate({ _id: visit.bookingId, visitId: visit._id }, { $set: { bookingState: 'CANCELLED', cancelledAt: new Date() }, $inc: { __v: 1 } }, { session, returnDocument: 'after' }).lean();
+        if (!booking) C.fail('Liên kết phiếu đặt khám đã thay đổi.', 409);
+        if (booking.doctorScheduleId && booking.timeSlot) {
+          const schedule = await DoctorSchedule.findById(booking.doctorScheduleId).session(session).lean();
+          if (schedule) {
+            const slots = schedule.timeSlots.map(slot => slot.time === booking.timeSlot ? { ...slot, bookedCount: Math.max(0, slot.bookedCount - 1) } : slot);
+            await DoctorSchedule.findByIdAndUpdate(schedule._id, { $set: { timeSlots: slots } }, { session });
+          }
         }
-
-        const error = onlyKeys(req.body, ['status']);
-
-        if (error) {
-            return res.status(400).json({ message: error });
-        }
-
-        const { status } = req.body;
-
-        const statuses = [
-            'waiting', 'in_progress', 'completed', 'cancelled'
-        ];
-
-        if (!statuses.includes(status)) {
-            return res.status(400).json({
-                message: 'Trạng thái không hợp lệ.'
-            });
-        }
-
-        const visit = await Visit.findById(req.params.id);
-
-        if (!visit) {
-            return res.status(404).json({
-                message: 'Không tìm thấy lượt khám.'
-            });
-        }
-
-        // Gửi lại trạng thái hiện tại thì trả kết quả hiện tại.
-        if (visit.status === status) {
-            return res.status(200).json({
-                message: 'Lượt khám đã ở trạng thái này.',
-                data: visit
-            });
-        }
-
-        const transitions = {
-            waiting: ['in_progress', 'cancelled'],
-            in_progress: ['completed', 'cancelled'],
-            completed: [],
-            cancelled: []
-        };
-
-        if (!transitions[visit.status]?.includes(status)) {
-            return res.status(409).json({
-                message:
-                    `Không thể chuyển từ ${visit.status} sang ${status}.`
-            });
-        }
-
-        // Điều kiện status tránh ghi đè nếu yêu cầu khác vừa đổi trạng thái.
-        const updatedVisit = await Visit.findOneAndUpdate(
-            {
-                _id: visit._id,
-                status: visit.status
-            },
-            {
-                $set: { status }
-            },
-            {
-                returnDocument: 'after',
-                runValidators: true
-            }
-        );
-
-        if (!updatedVisit) {
-            return res.status(409).json({
-                message: 'Lượt khám vừa thay đổi. Vui lòng tải lại.'
-            });
-        }
-
-        return res.status(200).json({
-            message: 'Cập nhật trạng thái thành công.',
-            data: updatedVisit
-        });
-    } catch (error) {
-        return handleError(error, res);
-    }
+      }
+      return saved;
+    });
+    return res.json({ data, message: 'Đã hủy lượt khám.' });
+  } catch (failure) { return C.handleError(failure, res); }
 };

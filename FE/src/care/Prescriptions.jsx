@@ -66,12 +66,14 @@ function Dispense({ item, onClose, onSaved }) {
   </FormDialog>;
 }
 export default function Prescriptions() {
-  const [page, setPage] = useState(1), [status, setStatus] = useState('issued'), [selected, setSelected] = useState(null);
-  const load = useCallback(signal => get(`/prescriptions?${query({ page, limit: 20, status })}`, signal), [page, status]), resource = useRead(load);
+  const [page, setPage] = useState(1), [status, setStatus] = useState('issued'), [selected, setSelected] = useState(null), [filters, setFilters] = useState({patientId:'',prescriptionId:'',from:'',to:''}), [applied,setApplied] = useState({});
+  const load = useCallback(signal => get(`/prescriptions?${query({ page, limit: 20, status, ...applied })}`, signal), [page, status, applied]), resource = useRead(load);
   return <Stack spacing={3}><PageTitle title="Đơn thuốc và cấp phát" description="Theo dõi đơn bác sĩ đã phát hành và ghi nhận cấp thuốc theo lô còn hạn." />
     <Panel><Stack direction="row" gap={2} mb={3}><Autocomplete options={['', 'draft', 'issued', 'dispensed', 'cancelled']} value={status} getOptionLabel={value => ({ '': 'Tất cả', draft: 'Bản nháp', issued: 'Đã phát hành', dispensed: 'Đã cấp thuốc', cancelled: 'Đã hủy' })[value]} onChange={(_, value) => { setStatus(value || ''); setPage(1); }} renderInput={props => <TextField {...props} label="Trạng thái đơn thuốc" />} sx={{ minWidth: 240 }} /><Button onClick={resource.reload}>Tải lại đơn</Button></Stack>
+      <Stack component="form" direction={{xs:'column',md:'row'}} flexWrap="wrap" gap={2} mb={3} onSubmit={e=>{e.preventDefault();setApplied({...filters});setPage(1);}}>{[['patientId','Mã ID bệnh nhân'],['prescriptionId','Mã ID đơn thuốc'],['from','Cấp từ ngày'],['to','Cấp đến ngày']].map(([key,label])=><TextField key={key} label={label} type={['from','to'].includes(key)?'date':'text'} value={filters[key]} onChange={e=>setFilters(old=>({...old,[key]:e.target.value}))} InputLabelProps={{shrink:true}} />)}<Button type="submit" variant="outlined">Tra cứu lịch sử cấp thuốc</Button></Stack>
       {resource.loading ? <Loading /> : resource.error ? <ErrorNotice error={resource.error} onRetry={resource.reload} /> : <><DataTable rows={resource.data?.data || []} columns={[
         { key: 'patient', label: 'Bệnh nhân', render: row => labelOf(row.patientId) }, { key: 'doctor', label: 'Bác sĩ', render: row => labelOf(row.doctorId) }, { key: 'createdAt', label: 'Lập lúc', render: row => date(row.createdAt) },
+        { key: '_id', label: 'Mã đơn thuốc' }, { key: 'dispensedAt', label: 'Cấp thuốc lúc', render: row => date(row.dispensedAt) },
         { key: 'lines', label: 'Thuốc', render: row => row.lines.length ? `${row.lines.length} loại thuốc` : 'Điều trị không kê thuốc' }, { key: 'status', label: 'Trạng thái', render: row => <Status value={row.status} /> },
         { key: 'actions', label: 'Thao tác', render: row => <Stack>{row.status === 'issued' && row.lines.length > 0 && <Button variant="contained" onClick={() => setSelected(row)}>Cấp thuốc</Button>}<Button component={Link} to={`/care/visits/${idOf(row.visitId)}`}>Xem hồ sơ và đơn</Button></Stack> }
       ]} /><Pagination sx={{ mt: 3 }} count={Math.max(1, resource.data?.pagination.totalPages || 1)} page={page} onChange={(_, value) => setPage(value)} /></>}

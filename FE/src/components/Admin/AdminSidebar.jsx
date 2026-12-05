@@ -166,7 +166,7 @@ function AdminSidebar(props) {
             }}
             onClick={() => navigate("/")}
           >
-            <StyledLogo image="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1701511186/Medical-removebg-preview_v5hwdt.png" />
+            <StyledLogo image="https://res.cloudinary.com/dp44jz9xp/image/upload/v1795604660/biglogo-removebg.png" />
           </Box>
           <Typography
             variant="h6"
@@ -335,7 +335,7 @@ function AdminSidebar(props) {
               {/* <img alt="logo" src={pic} /> */}
             </Box>
             <Typography variant="h5" sx={{ color: "white" }}>
-              The Duck Hospital
+              Hospital Medical Smart
             </Typography>
           </Box>
           <Typography

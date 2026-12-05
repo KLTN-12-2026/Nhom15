@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert, Autocomplete, Button, Checkbox, FormControlLabel, MenuItem, Pagination, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { all, get, send, number, query, todayVN } from './api';
 import { DataTable, ErrorNotice, FormDialog, Loading, PageTitle, Panel, Text, date, money, useNotify, useRead, useWrite } from './ui';
@@ -54,6 +55,7 @@ export default function Stock() {
   const load = useCallback(signal => get(`${tab === 'batches' ? '/batches' : '/stock/movements'}?${query({ page, limit: 20, medicineId: medicine?._id, ...(tab === 'batches' ? { expired } : {}) })}`, signal), [tab, medicine, expired, page]), resource = useRead(load);
   return <Stack spacing={3}>
     <PageTitle title="Kho thuốc và hạn dùng" description="Theo dõi lô thuốc, số lượng, hạn sử dụng và các lần nhập, điều chỉnh, cấp thuốc." action={<Button variant="contained" onClick={() => setDialog({ mode: 'receive' })}>Nhập kho</Button>} />
+    <Button component={Link} to="/stock-alerts" variant="outlined">Xem cảnh báo tồn kho và hạn dùng</Button>
     <Panel><Tabs value={tab} onChange={(_, value) => { setTab(value); setPage(1); }} sx={{ mb: 3 }}><Tab label="Lô và tồn kho" value="batches" /><Tab label="Biến động kho" value="movements" /></Tabs>
       <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} mb={3}><Autocomplete options={medicines.data || []} value={medicine} getOptionLabel={item => `${item.name} · ${item.code}`} isOptionEqualToValue={(a, b) => a._id === b._id} onChange={(_, value) => { setMedicine(value); setPage(1); }} renderInput={props => <TextField {...props} label="Lọc theo thuốc" />} sx={{ minWidth: 260, flex: 1 }} />
         {tab === 'batches' && <TextField select label="Hạn dùng" value={expired} onChange={event => { setExpired(event.target.value); setPage(1); }} sx={{ minWidth: 170 }}><MenuItem value="">Tất cả</MenuItem><MenuItem value="false">Còn hạn</MenuItem><MenuItem value="true">Đã hết hạn</MenuItem></TextField>}

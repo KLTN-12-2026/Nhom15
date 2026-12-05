@@ -40,7 +40,7 @@ function Invoice(props, ref) {
   const contacts = [
     {
       title: "Email",
-      value: "theduckhospital@gmail.com",
+      value: "HospitalMedicalSmart@gmail.com",
     },
     {
       title: "Số điện thoại",
@@ -48,7 +48,7 @@ function Invoice(props, ref) {
     },
     {
       title: "Website",
-      value: "the-duck-hospital.web.app",
+      value: "hospital-medical-smart.web.app",
     },
     {
       title: "Địa chỉ",
@@ -65,7 +65,7 @@ function Invoice(props, ref) {
         alignItems={"center"}
       >
         <CardMedia
-          src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1701511186/Medical-removebg-preview_v5hwdt.png"
+          src="https://res.cloudinary.com/dp44jz9xp/image/upload/v1795604660/biglogo-removebg.png"
           alt="logo"
           component="img"
           sx={{ width: "70%", objectFit: "contain", margin: "auto 0" }}
@@ -239,7 +239,7 @@ function Invoice(props, ref) {
         </Typography>
         <Typography variant="body1">
           - Quét mã QR hoặc nhập mã hóa đơn để thanh toán trên ứng dụng
-          TheDuckHospital
+          HospitalMedicalSmart
         </Typography>
         <Typography variant="body1">
           - Đến quầy thu ngân để thực hiện thanh toán
@@ -279,7 +279,7 @@ function Invoice(props, ref) {
         </Typography>
         <Typography variant="body1">
           - Kết quả xét nghiệm cũng sẽ được cập nhật trên ứng dụng
-          TheDuckHospital
+          HospitalMedicalSmart
         </Typography>
       </Grid>
       <Divider sx={{ width: "100%", margin: "16px 0" }} />

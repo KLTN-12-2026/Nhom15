@@ -33,7 +33,7 @@ function PaymentHistoryPage(props) {
     );
     if (response.success) {
       const data = response.data.data;
-      setHistoryRecordData(data.items[0]);
+      setHistoryRecordData(data);
       setPagination((prev) => ({
         ...prev,
         totalPages: data.totalPages,

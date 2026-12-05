@@ -1,14 +1,7 @@
 import { get, post, put } from "../AxiosInstance";
 
-export const acceptMedicalRecord = (medicalRecordId, doctorScheduleId) => {
-  return put(
-    `/doctor/medical-records/${medicalRecordId}/accept/${doctorScheduleId}`
-  );
-};
-
-export const completeMedicalRecord = (medicalRecordId) => {
-  return put(`/doctor/medical-records/${medicalRecordId}/complete`);
-};
+export const acceptMedicalRecord = medicalRecordId => post(`/care/visits/${medicalRecordId}/start`, {});
+export const completeMedicalRecord = medicalRecordId => post(`/care/visits/${medicalRecordId}/complete`, {});
 
 export const getMedicalRecord = (medicalRecordId) => {
   return get(`/doctor/medical-records/${medicalRecordId}`);

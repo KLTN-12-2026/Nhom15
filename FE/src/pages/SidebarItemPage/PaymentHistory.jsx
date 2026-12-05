@@ -12,7 +12,7 @@ function PaymentHistory() {
         <RootPagePaymentHistory>
             <Typography>Payment History</Typography>
             <Typography variant="h3">Lịch sử thanh toán viện phí</Typography>
-            <Typography marginTop={5} variant="body1" align="center" >Bạn không có lịch sử thanh toán tại TheDuckHospital.</Typography>
+            <Typography marginTop={5} variant="body1" align="center" >Bạn không có lịch sử thanh toán tại HospitalMedicalSmart.</Typography>
         </RootPagePaymentHistory>
     );
 }

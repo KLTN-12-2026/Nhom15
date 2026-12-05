@@ -33,7 +33,7 @@ const getSchedule = (doctor) => {
     if (item.scheduleSession === "MORNING") {
       schedule += `Sáng ${days[dayOfWeek]}, `;
     } else {
-      schedule += `Chiều ${days[dayOfWeek]}, `;
+      schedule += `${item.scheduleSession === "EVENING" ? "Tối" : "Chiều"} ${days[dayOfWeek]}, `;
     }
 
     previousSchedule.dayOfWeek = dayOfWeek;
@@ -119,7 +119,7 @@ function DoctorItemInChooseDocterPage(props) {
             color: "template.darker",
           }}
         >
-          Giới tính: {doctor.gender === "MALE" ? "Nam" : "Nữ"}
+          Giới tính: {doctor.gender === "MALE" ? "Nam" : doctor.gender === "FEMALE" ? "Nữ" : "Chưa cập nhật"}
         </Typography>
       </Stack>
       <Stack

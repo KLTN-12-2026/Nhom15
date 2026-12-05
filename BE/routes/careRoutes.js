@@ -5,6 +5,26 @@ const prescription = require('../controllers/carePrescriptionController');
 const followUp = require('../controllers/careFollowUpController');
 const imaging = require('../controllers/careImagingController');
 
+const { allow } = require('../middleware/session');
+const scoped = require('../middleware/clinicalReadScope');
+router.use('/visits/:visitId', scoped.visit);
+router.use('/imaging-orders/:id', scoped.order(require('../models/CareModels').ImagingOrder));
+router.use('/follow-ups/:id', scoped.order(require('../models/CareModels').FollowUp));
+router.use((req, res, next) => {
+  if (req.method === 'GET') {
+    if (/^\/prescriptions|\/prescription$/.test(req.path)) return allow('Doctor','HeadDoctor','Pharmacist')(req,res,next);
+    if (/^\/patients\//.test(req.path)) return allow('Doctor','HeadDoctor')(req,res,next);
+    if (/^\/imaging-orders/.test(req.path)) return allow('Doctor','HeadDoctor','LaboratoryTechnician','Nurse','HeadNurse')(req,res,next);
+    return next();
+  }
+  let roles = ['Doctor', 'HeadDoctor'];
+  if (/^\/(medicines|stock|batches)/.test(req.path) || req.path.endsWith('/prescription/dispense')) roles = ['Pharmacist'];
+  else if (/^\/imaging-services/.test(req.path)) roles = ['LaboratoryTechnician'];
+  else if (/\/imaging-orders\/[^/]+\/result$/.test(req.path)) roles = ['LaboratoryTechnician','Doctor','HeadDoctor'];
+  else if (/\/(vitals|symptoms)$/.test(req.path)) roles = ['Doctor', 'HeadDoctor', 'Nurse', 'HeadNurse'];
+  else if (/^\/follow-ups\/[^/]+\/check-in$/.test(req.path)) roles = ['Nurse', 'HeadNurse', 'SupportAgent'];
+  return allow(...roles)(req, res, next);
+});
 router.get('/visits', clinical.visits);
 router.get('/visits/:visitId/context', clinical.context);
 router.post('/visits/:visitId/start', clinical.start);

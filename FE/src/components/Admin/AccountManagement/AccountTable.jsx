@@ -1,13 +1,20 @@
 import styled from "@emotion/styled";
 import CircleIcon from "@mui/icons-material/Circle";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { useTheme } from "@emotion/react";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import LockIcon from "@mui/icons-material/Lock";
+import LockOpenIcon from "@mui/icons-material/LockOpen";
+import KeyIcon from "@mui/icons-material/Key";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import {
   Box,
   Button,
+  Checkbox,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControlLabel,
   IconButton,
-  Popover,
+  MenuItem,
   Stack,
   Table,
   TableBody,
@@ -15,254 +22,348 @@ import {
   TableHead,
   TablePagination,
   TableRow,
+  TextField,
+  Tooltip,
   Typography,
-  useMediaQuery,
 } from "@mui/material";
+import { enqueueSnackbar } from "notistack";
 import PropTypes from "prop-types";
-import React, { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState } from "react";
+import {
+  adminChangePassword,
+  toggleLockAccount,
+  updateUserRole,
+  getDoctorProfiles,
+} from "../../../services/admin/AccountServices";
 
-const CustomText = styled(Typography)(({ theme }) => ({
+const CustomText = styled(Typography)(() => ({
   fontSize: "14px !important",
 }));
 
-function useCustomMediaQuery() {
-  const isLargeScreen = useMediaQuery("(min-width: 850px)");
-  const isMediumScreen = useMediaQuery("(min-width: 750px)");
+const ROLE_LABELS = {
+  User: "Bệnh nhân",
+  Doctor: "Bác sĩ",
+  HeadDoctor: "Trưởng khoa",
+  Nurse: "Điều dưỡng",
+  HeadNurse: "Điều dưỡng trưởng",
+  LaboratoryTechnician: "Kỹ thuật viên XN",
+  Cashier: "Thu ngân",
+  Pharmacist: "Dược sĩ",
+  SupportAgent: "Hỗ trợ viên",
+  Admin: "Quản trị viên",
+};
 
-  return useMemo(() => {
-    if (isLargeScreen) {
-      return "300px";
-    } else if (isMediumScreen) {
-      return "150px";
+function Row({ row, onRefresh }) {
+  // Dialog đổi mật khẩu
+  const [openPassDialog, setOpenPassDialog] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [requireFirstLogin, setRequireFirstLogin] = useState(true);
+
+  // Dialog phân quyền
+  const [openRoleDialog, setOpenRoleDialog] = useState(false);
+  const [selectedRole, setSelectedRole] = useState(row.role || "User");
+  const [selectedNurseType, setSelectedNurseType] = useState(
+    row.nurseType || "CLINICAL_NURSE"
+  );
+
+  const [doctorProfiles, setDoctorProfiles] = useState([]);
+  const [doctorId, setDoctorId] = useState('');
+  const [specialty, setSpecialty] = useState('');
+  const [roleBusy, setRoleBusy] = useState(false);
+  const [roleError, setRoleError] = useState('');
+  const openRoles = async () => {
+    setSelectedRole(row.role || 'User'); setSelectedNurseType(row.nurseType || 'CLINICAL_NURSE');
+    setDoctorProfiles([]); setDoctorId(''); setSpecialty(''); setRoleError(''); setRoleBusy(true); setOpenRoleDialog(true);
+    const result = await getDoctorProfiles();
+    if (result.success) {
+      const profiles = result.data.data;
+      const own = profiles.find(item => item.userId === row._id);
+      setDoctorProfiles(profiles.filter(item => !item.userId || item.userId === row._id));
+      setDoctorId(own?._id || '');
+    } else setRoleError(result.error || 'Chưa tải được hồ sơ bác sĩ.');
+    setRoleBusy(false);
+  };
+
+  const handleToggleLock = async () => {
+    const res = await toggleLockAccount(row._id, !row.isLocked);
+    if (res.success) {
+      enqueueSnackbar(res.data.message || "Cập nhật trạng thái thành công!", {
+        variant: "success",
+      });
+      if (onRefresh) onRefresh();
     } else {
-      return "50px";
+      enqueueSnackbar(res.error || "Thao tác thất bại!", { variant: "error" });
     }
-  }, [isLargeScreen, isMediumScreen]);
-}
-
-function Row(props) {
-  const navigate = useNavigate();
-  const { row } = props;
-  const [anchorEl, setAnchorEl] = useState(null);
-  const open = Boolean(anchorEl);
-  const id = open ? "simple-popover" : undefined;
-  const theme = useTheme();
-  const isSmallScreen = useMediaQuery(theme.breakpoints.down("md"));
-
-  const handleClick = (event) => {
-    setAnchorEl(event.currentTarget);
   };
 
-  const handleClose = () => {
-    setAnchorEl(null);
+  const handleSavePassword = async () => {
+    if (newPassword.trim().length < 8) {
+      enqueueSnackbar("Mật khẩu mới phải từ 6 ký tự trở lên!", {
+        variant: "error",
+      });
+      return;
+    }
+    const res = await adminChangePassword(row._id, {
+      newPassword: newPassword.trim(),
+      requireFirstLoginChange: requireFirstLogin,
+    });
+    if (res.success) {
+      enqueueSnackbar(res.data.message || "Đổi mật khẩu thành công!", {
+        variant: "success",
+      });
+      setOpenPassDialog(false);
+      if (onRefresh) onRefresh();
+    } else {
+      enqueueSnackbar(res.error || "Đổi mật khẩu thất bại!", {
+        variant: "error",
+      });
+    }
   };
 
-  const maxWidth = useCustomMediaQuery();
+  const handleSaveRole = async () => {
+    if (roleBusy || roleError) return;
+    setRoleBusy(true);
+    const res = await updateUserRole(row._id, {
+      role: selectedRole,
+      ...(["Doctor", "HeadDoctor"].includes(selectedRole) ? (doctorId ? { doctorId } : { specialty: specialty.trim() }) : {}),
+      nurseType:
+        selectedRole === "Nurse" || selectedRole === "HeadNurse"
+          ? selectedNurseType
+          : null,
+    });
+    if (res.success) {
+      enqueueSnackbar(res.data.message || "Phân quyền thành công!", {
+        variant: "success",
+      });
+      setOpenRoleDialog(false);
+      if (onRefresh) onRefresh();
+    } else {
+      enqueueSnackbar(res.error || "Phân quyền thất bại!", {
+        variant: "error",
+      });
+    }
+    setRoleBusy(false);
+  };
 
   return (
-    <React.Fragment>
-      <TableRow>
+    <>
+      <TableRow hover>
         <TableCell>
-          <CustomText
-            variant="body1"
-            style={{
-              fontWeight: "500",
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              maxWidth: maxWidth,
-            }}
-          >
-            {row.fullName}
-          </CustomText>
+          <CustomText sx={{ fontWeight: 500 }}>{row.fullName}</CustomText>
         </TableCell>
         <TableCell>
-          <CustomText
-            variant="body1"
-            style={{
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              maxWidth: maxWidth,
-            }}
-          >
-            {row.phoneNumber}
-          </CustomText>
+          <CustomText>{row.phoneNumber}</CustomText>
         </TableCell>
         <TableCell>
-          <CustomText
-            variant="body1"
-            style={{
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              maxWidth: maxWidth,
-            }}
-          >
-            {row.role}
-          </CustomText>
+          <CustomText>{ROLE_LABELS[row.role] || row.role}</CustomText>
         </TableCell>
-        <TableCell align="right">
+        <TableCell>
           <Stack direction={"row"} spacing={1} alignItems={"center"}>
             <CircleIcon
               sx={{
                 fontSize: 10,
-                color: row.deleted ? "#c52700" : "#00C58D",
+                color: row.isLocked ? "#c52700" : "#00C58D",
               }}
             />
-            <CustomText>{row.deleted ? "Ngưng hoạt động" : "Còn hoạt động"}</CustomText>
+            <CustomText>
+              {row.isLocked ? "Đã bị khóa" : "Còn hoạt động"}
+            </CustomText>
           </Stack>
         </TableCell>
         <TableCell align="center">
-          <>
-            {isSmallScreen ? (
-              // Hiển thị cho màn hình nhỏ
-              <>
-                <IconButton
-                  color="black"
-                  aria-describedby={id}
-                  onClick={handleClick}
-                >
-                  <MoreVertIcon color="black" />
-                </IconButton>
-                <Popover
-                  id={id}
-                  open={open}
-                  anchorEl={anchorEl}
-                  onClose={handleClose}
-                  anchorOrigin={{
-                    vertical: "bottom",
-                    horizontal: "right",
-                  }}
-                  transformOrigin={{
-                    vertical: "top",
-                    horizontal: "right",
-                  }}
-                >
-                  <Stack direction={"column"}>
-                    <Button
-                      variant="text"
-                      size="medium"
-                      sx={{
-                        paddingX: 2,
-                        paddingY: 1,
-                        textAlign: "left",
-                      }}
-                      // onClick={(e) => {
-                      //   navigate(`/admin/product-management/${row.productId}`, {
-                      //     state: {
-                      //       id: row.productId,
-                      //     },
-                      //   });
-                      // }}
+          <Stack direction="row" spacing={0.5} justifyContent="center">
+            <Tooltip title={row.isLocked ? "Mở khóa tài khoản" : "Khóa tài khoản"}>
+              <IconButton
+                size="small"
+                color={row.isLocked ? "success" : "error"}
+                onClick={handleToggleLock}
+              >
+                {row.isLocked ? (
+                  <LockOpenIcon fontSize="small" />
+                ) : (
+                  <LockIcon fontSize="small" />
+                )}
+              </IconButton>
+            </Tooltip>
 
-                      onClick={(e) => {
-                        navigate(`/admin/account-management/${row.userId}`);
-                      }}
-                    >
-                      Xem
-                    </Button>
-                  </Stack>
-                </Popover>
-              </>
-            ) : (
-              // Hiển thị cho màn hình vừa và lớn
-              <>
-                <IconButton
-                  color="black"
-                  // onClick={(e) => {
-                  //   navigate(`/admin/product-management/${row.productId}`, {
-                  //     state: {
-                  //       id: row.productId,
-                  //     },
-                  //   });
-                  // }}
-                  onClick={(e) => {
-                    navigate(`/admin/account-management/${row.userId}`);
-                  }}
-                >
-                  <InfoOutlinedIcon color="black" />
-                </IconButton>
-              </>
-            )}
-          </>
+            <Tooltip title="Đổi / Cấp lại mật khẩu">
+              <IconButton
+                size="small"
+                color="warning"
+                onClick={() => {
+                  setNewPassword("");
+                  setOpenPassDialog(true);
+                }}
+              >
+                <KeyIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+
+            <Tooltip title="Phân quyền">
+              <IconButton
+                size="small"
+                color="primary"
+                onClick={openRoles}
+              >
+                <AdminPanelSettingsIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Stack>
         </TableCell>
       </TableRow>
-    </React.Fragment>
+
+      {/* DIALOG ĐỔI MẬT KHẨU */}
+      <Dialog
+        open={openPassDialog}
+        onClose={() => setOpenPassDialog(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Đổi mật khẩu: {row.fullName}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              fullWidth
+              label="Mật khẩu mới"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={requireFirstLogin}
+                  onChange={(e) => setRequireFirstLogin(e.target.checked)}
+                />
+              }
+              label="Bắt buộc người dùng đổi lại mật khẩu ở lần đăng nhập tới"
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpenPassDialog(false)}>Hủy</Button>
+          <Button variant="contained" onClick={handleSavePassword}>
+            Lưu mật khẩu
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* DIALOG PHÂN QUYỀN */}
+      <Dialog
+        open={openRoleDialog}
+        onClose={() => setOpenRoleDialog(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Phân quyền: {row.fullName}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              select
+              fullWidth
+              label="Chọn vai trò"
+              value={selectedRole}
+              onChange={(e) => setSelectedRole(e.target.value)}
+            >
+              {Object.entries(ROLE_LABELS).map(([val, label]) => (
+                <MenuItem key={val} value={val}>
+                  {label} ({val})
+                </MenuItem>
+              ))}
+            </TextField>
+
+            {roleError && <Typography color="error">{roleError}</Typography>}
+            {['Doctor', 'HeadDoctor'].includes(selectedRole) && <>
+              <TextField select fullWidth label="Liên kết hồ sơ bác sĩ" value={doctorId} onChange={event => setDoctorId(event.target.value)} disabled={roleBusy || Boolean(roleError)} helperText="Chọn hồ sơ có sẵn để giữ nguyên các lượt khám và lịch làm việc.">
+                <MenuItem value="">Tạo hồ sơ bác sĩ mới</MenuItem>
+                {doctorProfiles.map(item => <MenuItem key={item._id} value={item._id} disabled={!item.isActive}>{item.doctorCode} — {item.fullName} ({item.specialty}){!item.isActive ? ' — Ngừng hoạt động' : ''}</MenuItem>)}
+              </TextField>
+              {!doctorId && <TextField fullWidth required label="Chuyên khoa" value={specialty} onChange={event => setSpecialty(event.target.value)} inputProps={{ maxLength: 150 }} helperText="Họ tên và số điện thoại lấy từ tài khoản này." />}
+            </>}
+            {(selectedRole === "Nurse" || selectedRole === "HeadNurse") && (
+              <TextField
+                select
+                fullWidth
+                label="Loại điều dưỡng"
+                value={selectedNurseType}
+                onChange={(e) => setSelectedNurseType(e.target.value)}
+              >
+                <MenuItem value="CLINICAL_NURSE">
+                  Điều dưỡng phòng khám (CLINICAL_NURSE)
+                </MenuItem>
+                <MenuItem value="INPATIENT_NURSE">
+                  Điều dưỡng nội trú (INPATIENT_NURSE)
+                </MenuItem>
+              </TextField>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpenRoleDialog(false)}>Hủy</Button>
+          <Button variant="contained" onClick={handleSaveRole} disabled={roleBusy || Boolean(roleError)}>
+            Lưu quyền
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
   );
 }
 
 function AccountTable(props) {
-  const { count, onPageChange, onRowsPerPageChange, page, rowsPerPage, items } =
-    props;
+  const {
+    count,
+    onPageChange,
+    onRowsPerPageChange,
+    page,
+    rowsPerPage,
+    items,
+    onRefresh,
+  } = props;
 
   return (
     <>
       <Box sx={{ width: "100%" }}>
-        <Box sx={{ width: "100%" }}>
-          <Table
-            sx={{
-              "& .MuiTableCell-sizeMedium": {
-                paddingX: "20px !important",
-              },
-            }}
-          >
-            <TableHead
-              sx={{
-                bgcolor: "#F5F6FA",
-              }}
-            >
-              <TableRow>
-                <TableCell style={{ width: "30%" }}>
-                  <CustomText
-                    style={{ fontWeight: "500" }}
-                    color={"#101828"}
-                  >
-                    Họ tên
-                  </CustomText>
-                </TableCell>
-                <TableCell style={{ width: "20%" }}>
-                  <CustomText
-                    style={{ fontWeight: "500" }}
-                    color={"#101828"}
-                  >
-                    Số điện thoại
-                  </CustomText>
-                </TableCell>
-                <TableCell style={{ width: "20%" }}>
-                  <CustomText
-                    style={{ fontWeight: "500" }}
-                    color={"#101828"}
-                  >
-                    Vai trò
-                  </CustomText>
-                </TableCell>
-                <TableCell style={{ width: "20%" }}>
-                  <CustomText
-                    style={{ fontWeight: "500" }}
-                    color={"#101828"}
-                  >
-                    Trạng thái
-                  </CustomText>
-                </TableCell>
-                <TableCell align="center" style={{ width: "10%" }}>
-                  <CustomText
-                    style={{ fontWeight: "500" }}
-                    color={"#101828"}
-                  >
-                    Tùy chọn
-                  </CustomText>
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {items?.slice(0, rowsPerPage).map((row, index) => (
-                <Row key={index} row={row} />
-              ))}
-            </TableBody>
-          </Table>
-        </Box>
+        <Table
+          sx={{
+            "& .MuiTableCell-sizeMedium": {
+              paddingX: "20px !important",
+            },
+          }}
+        >
+          <TableHead sx={{ bgcolor: "#F5F6FA" }}>
+            <TableRow>
+              <TableCell style={{ width: "26%" }}>
+                <CustomText style={{ fontWeight: "500" }} color={"#101828"}>
+                  Họ tên
+                </CustomText>
+              </TableCell>
+              <TableCell style={{ width: "18%" }}>
+                <CustomText style={{ fontWeight: "500" }} color={"#101828"}>
+                  Số điện thoại
+                </CustomText>
+              </TableCell>
+              <TableCell style={{ width: "20%" }}>
+                <CustomText style={{ fontWeight: "500" }} color={"#101828"}>
+                  Vai trò
+                </CustomText>
+              </TableCell>
+              <TableCell style={{ width: "18%" }}>
+                <CustomText style={{ fontWeight: "500" }} color={"#101828"}>
+                  Trạng thái
+                </CustomText>
+              </TableCell>
+              <TableCell align="center" style={{ width: "18%" }}>
+                <CustomText style={{ fontWeight: "500" }} color={"#101828"}>
+                  Thao tác
+                </CustomText>
+              </TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {items?.map((row) => (
+              <Row key={row._id} row={row} onRefresh={onRefresh} />
+            ))}
+          </TableBody>
+        </Table>
       </Box>
       <TablePagination
         component="div"
@@ -271,7 +372,7 @@ function AccountTable(props) {
         onRowsPerPageChange={onRowsPerPageChange}
         page={page - 1}
         rowsPerPage={rowsPerPage}
-        rowsPerPageOptions={[1, 5, 10, 25]}
+        rowsPerPageOptions={[5, 10, 25]}
       />
     </>
   );
@@ -284,7 +385,7 @@ AccountTable.propTypes = {
   onRowsPerPageChange: PropTypes.func,
   page: PropTypes.number,
   rowsPerPage: PropTypes.number,
-  selected: PropTypes.array,
+  onRefresh: PropTypes.func,
 };
 
 export default AccountTable;

@@ -184,7 +184,7 @@ function QueueNumberPage(props) {
               }}
             >
               <Typography variant="h6" fontSize={50} color="template.normal2">
-                THE DUCK HOSPITAL
+                Hospital Medical Smart
               </Typography>
               <Typography variant="h6" fontSize={40} color="template.darker">
                 {data?.departmentName}

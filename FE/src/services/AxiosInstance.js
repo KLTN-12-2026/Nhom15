@@ -1,18 +1,20 @@
 import axios from "axios";
+import { API_BASE_URL } from "./apiConfig";
 
 var qs = require("qs");
 const axiosInstance = axios.create({
-  baseURL: process.env.REACT_APP_BASE_URL,
+  baseURL: API_BASE_URL,
   timeout: 10000,
   headers: {
     "Content-Type": "application/json",
     "ngrok-skip-browser-warning": "69420",
-    Authorization: "Bearer " + localStorage.getItem("token"),
+    ...(localStorage.getItem("token") ? { Authorization: "Bearer " + localStorage.getItem("token") } : {}),
   },
 });
 
 export const updateToken = (token) => {
-  axiosInstance.defaults.headers["Authorization"] = "Bearer " + token;
+  if (token) axiosInstance.defaults.headers["Authorization"] = "Bearer " + token;
+  else delete axiosInstance.defaults.headers["Authorization"];
 };
 
 const handleRequest = async (

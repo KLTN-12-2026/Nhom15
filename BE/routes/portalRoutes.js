@@ -1,0 +1,14 @@
+const router = require('express').Router();
+const portal = require('../controllers/portalController');
+router.get('/departments', portal.departments);
+router.get('/portal/doctors', portal.doctors);
+router.get('/patients/patient-profiles', portal.session, portal.profiles);
+router.post('/patients/patient-profiles', portal.session, portal.createProfile);
+router.get('/patients/patient-profiles/search', portal.session, portal.searchProfile);
+router.put('/patients/patient-profiles/:id', portal.session, portal.updateProfile);
+router.delete('/patients/patient-profiles/:id', portal.session, portal.deleteProfile);
+router.post('/patients/patient-profiles/send-otp', portal.session, (req, res) => res.status(501).json({ message: 'Liên kết hồ sơ bằng OTP cần được kết nối với dịch vụ gửi mã xác thực.' }));
+router.post('/patients/patient-profiles/add-profile', portal.session, (req, res) => res.status(501).json({ message: 'Chưa thể liên kết hồ sơ khác khi chưa có dịch vụ xác thực OTP.' }));
+router.get('/medical-records/by-profile', portal.session, portal.history);
+router.get('/medical-records/:id', portal.session, portal.historyDetail);
+module.exports = router;

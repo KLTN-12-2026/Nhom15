@@ -14,10 +14,12 @@ export const searchPatient = (identityNumber) => {
 };
 export const createBookingAndMedicalRecord = (
   patientProfileId,
-  doctorScheduleId
+  doctorScheduleId,
+  requestId
 ) => {
   return post("/nurse/bookings", {
     patientProfileId,
     doctorScheduleId,
+    ...(requestId ? { requestId } : {}),
   });
 };

@@ -72,7 +72,7 @@ function ReceivingPatientsCounter(props) {
         >
           Tiếp nhận bệnh nhân
         </Typography>
-        <AddNewProfile />
+        <AddNewProfile onCreated={patient => { setPatientProfiles([patient]); setSearch({ name: patient.fullName, identityNumber: patient.identityNumber || patient.phoneNumber || '' }); }} />
       </Stack>
       <Stack
         direction="row"

@@ -59,16 +59,21 @@
   left: 0;
   width: 100%;
   height: 90vh;
-  z-index: -1;
+  z-index: 0;
 }
+
 .back-ground .overlay {
   background-image: linear-gradient(45deg, #167ce9 10%, #79efb4 100%);
   position: absolute;
+  top: 0;
+  left: 0;
   opacity: 0.7;
   width: 100%;
-  height: 100vh;
-  z-index: -100; /* Gửi overlay xuống dưới */
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
 }
+
 .container {
   width: 100%;
   max-width: 100%;
@@ -76,13 +81,17 @@
   padding-left: 15px;
   margin-right: auto;
   margin-left: auto;
-  z-index: 1; /* Gửi container lên trên */
 }
+
+.back-ground .container {
+  position: relative;
+  z-index: 1;
+}
+
 .row {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
 }
 .slider-text {
   text-align: center;

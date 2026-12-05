@@ -16,7 +16,7 @@ function WelcomePage() {
         fontSize={"32px"}
         color={"#0184c6"}
       >
-        The Duck Hospital
+        Hospital Medical Smart
       </Typography>
       <Typography
         variant="body1"
@@ -26,8 +26,8 @@ function WelcomePage() {
         color={"#989898"}
         marginTop={"8px"}
       >
-        Chào mừng bạn đến với The Duck Hospital. Đây là trang trung tâm hỗ trợ
-        khách hàng của The Duck Hospital. Hãy chọn một trong các mục bên trái để
+        Chào mừng bạn đến với Hospital Medical Smart. Đây là trang trung tâm hỗ trợ
+        khách hàng của Hospital Medical Smart. Hãy chọn một trong các mục bên trái để
         bắt đầu.
       </Typography>
     </Stack>

@@ -18,7 +18,7 @@ function HospitalAdmissionLetter(props, ref) {
     () => [
       {
         title: "Email",
-        value: "theduckhospital@gmail.com",
+        value: "HospitalMedicalSmart@gmail.com",
       },
       {
         title: "Số điện thoại",
@@ -26,7 +26,7 @@ function HospitalAdmissionLetter(props, ref) {
       },
       {
         title: "Website",
-        value: "the-duck-hospital.web.app",
+        value: "hospital-medical-smart.web.app",
       },
       {
         title: "Địa chỉ",
@@ -45,7 +45,7 @@ function HospitalAdmissionLetter(props, ref) {
         alignItems={"center"}
       >
         <CardMedia
-          src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1701511186/Medical-removebg-preview_v5hwdt.png"
+          src="https://res.cloudinary.com/dp44jz9xp/image/upload/v1795604660/biglogo-removebg.png"
           alt="logo"
           component="img"
           sx={{ width: "70%", objectFit: "contain", margin: "auto 0" }}

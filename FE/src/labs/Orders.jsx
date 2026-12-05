@@ -1,3 +1,4 @@
+import { useAuth } from '../auth/AuthProvider';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Grid, Pagination, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -8,10 +9,11 @@ import OrderDialog from './OrderDialog';
 import { Empty, ErrorNotice, Flag, Loading, OrderStatus, PageTitle, Panel, Person, ResultValue, codeOf, date, personName, shortId, useRead } from './ui';
 
 export default function Orders({ orderListPath = '/labs/orders', visitPath = '/labs/visits', catalogPath = '/labs/tests' }) {
-  const { visitId } = useParams();
+  const { visitId } = useParams(); const {role}=useAuth();
+  const [from,setFrom]=useState(''),[to,setTo]=useState('');
   const [page, setPage] = useState(1), [tab, setTab] = useState('all'), [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false), [selected, setSelected] = useState('');
-  const load = useCallback(signal => listLabOrders({ page, visitId, ...(tab === 'pending' ? { status: 'pending' } : tab === 'abnormal' ? { isAbnormal: true } : {}) }, signal), [page, visitId, tab]);
+  const load = useCallback(signal => listLabOrders({ page, visitId, from, to, ...(['pending','in_progress'].includes(tab) ? { status: tab } : tab === 'abnormal' ? { isAbnormal: true } : {}) }, signal), [page, visitId, tab, from, to]);
   const orders = useRead(load);
   const loadVisit = useCallback(signal => visitId ? getVisit(visitId, signal) : Promise.resolve({ data: null }), [visitId]);
   const visitResource = useRead(loadVisit), visit = visitResource.data?.data;
@@ -19,7 +21,7 @@ export default function Orders({ orderListPath = '/labs/orders', visitPath = '/l
   const rows = orders.data?.data || [];
   const needle = search.trim().toLocaleLowerCase('vi-VN');
   const visible = rows.filter(order => `${personName(order.patientId)} ${codeOf(order.patientId)} ${order.testSnapshot.testName} ${order.testSnapshot.testCode} ${personName(order.doctorId)}`.toLocaleLowerCase('vi-VN').includes(needle));
-  const canCreate = !visitId || Boolean(visit && ['waiting', 'in_progress'].includes(visit.status) && visit.doctorId);
+  const canCreate = ['Admin','Doctor','HeadDoctor'].includes(role) && (!visitId || Boolean(visit && ['waiting', 'in_progress'].includes(visit.status) && visit.doctorId));
   const refresh = () => { orders.reload(); if (visitId) visitResource.reload(); };
   const saved = () => orders.reload();
   return <>
@@ -32,8 +34,9 @@ export default function Orders({ orderListPath = '/labs/orders', visitPath = '/l
       </>}
     </Panel>}
     <Panel>
-      <Tabs value={tab} onChange={(_, value) => { setTab(value); setPage(1); }} aria-label="Lọc chỉ định xét nghiệm" variant="scrollable" scrollButtons="auto" sx={{ borderBottom: '1px solid #e2eaf0', mb: 3 }}><Tab label="Tất cả" value="all" /><Tab label="Chờ kết quả" value="pending" /><Tab label="Bất thường" value="abnormal" /></Tabs>
+      <Tabs value={tab} onChange={(_, value) => { setTab(value); setPage(1); }} aria-label="Lọc chỉ định xét nghiệm" variant="scrollable" scrollButtons="auto" sx={{ borderBottom: '1px solid #e2eaf0', mb: 3 }}><Tab label="Tất cả" value="all" /><Tab label="Chờ kết quả" value="pending" /><Tab label="Đang thực hiện" value="in_progress" /><Tab label="Bất thường" value="abnormal" /></Tabs>
       <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} mb={3}><TextField label="Tìm bệnh nhân hoặc xét nghiệm trong trang này" size="small" fullWidth value={search} onChange={event => setSearch(event.target.value)} /><Button variant="outlined" onClick={refresh} disabled={orders.loading} sx={{ flexShrink: 0 }}>Tải lại</Button></Stack>
+      <Stack direction={{xs:'column',sm:'row'}} gap={2} mb={3}><TextField label="Chỉ định từ ngày" type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}} InputLabelProps={{shrink:true}}/><TextField label="Chỉ định đến ngày" type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1);}} InputLabelProps={{shrink:true}}/></Stack>
       <ErrorNotice error={orders.error} onRetry={orders.reload} />
       {orders.loading ? <Loading label="Đang tải chỉ định" /> : orders.data && <>
         {rows.length === 0 ? <Empty title={tab === 'abnormal' ? 'Chưa có kết quả bất thường trong danh sách này' : tab === 'pending' ? 'Không có chỉ định đang chờ kết quả' : 'Chưa có chỉ định xét nghiệm'} detail={tab === 'all' ? 'Tạo chỉ định để ghi nhận xét nghiệm cho lượt khám.' : 'Danh sách được lọc theo trạng thái hiện tại.'} action={tab === 'all' && canCreate ? <Button onClick={() => setCreating(true)}>Tạo chỉ định</Button> : null} /> : visible.length === 0 ? <Empty title="Không có kết quả trong trang đang xem" detail="Thử tên khác hoặc chuyển trang chỉ định." /> : <TableContainer><Table aria-label="Chỉ định xét nghiệm" sx={{ minWidth: 1050 }}>
@@ -43,7 +46,7 @@ export default function Orders({ orderListPath = '/labs/orders', visitPath = '/l
             <TableCell sx={{ maxWidth: 250 }}><Typography fontWeight={650}>{order.testSnapshot.testName}</Typography><Typography variant="body2" color="text.secondary">{order.testSnapshot.testCode}</Typography><Typography variant="caption" color="text.secondary">{date(order.createdAt)}</Typography></TableCell>
             <TableCell><Person value={order.doctorId} /></TableCell><TableCell sx={{ maxWidth: 220 }}><ResultValue result={order.result} snapshot={order.testSnapshot} /></TableCell>
             <TableCell><OrderStatus value={order.status} /></TableCell><TableCell><Flag order={order} /></TableCell>
-            <TableCell align="right"><Button onClick={() => setSelected(order._id)} sx={{ whiteSpace: 'nowrap' }}>{order.status === 'pending' ? 'Nhập kết quả' : 'Xem chi tiết'}</Button></TableCell>
+            <TableCell align="right"><Button onClick={() => setSelected(order._id)} sx={{ whiteSpace: 'nowrap' }}>{order.status === 'pending' && ['Admin','Doctor','HeadDoctor','LaboratoryTechnician'].includes(role) ? 'Nhập kết quả' : 'Xem chi tiết'}</Button></TableCell>
           </TableRow>)}</TableBody>
         </Table></TableContainer>}
         <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems="center" gap={2} mt={3}><Typography variant="body2" color="text.secondary">{orders.data.pagination.total} chỉ định · Trang {page}</Typography><Pagination color="primary" count={Math.max(1, orders.data.pagination.totalPages)} page={page} onChange={(_, value) => setPage(value)} /></Stack>

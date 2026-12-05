@@ -317,7 +317,7 @@ function Payment(props) {
                 color: "#787777",
               }}
             >
-              Tôi đồng ý sử dụng Phí tiện ích dịch vụ của The Duck Hospital cung
+              Tôi đồng ý sử dụng Phí tiện ích dịch vụ của Hospital Medical Smart cung
               cấp để đặt khám, tra cứu kết quả khám và các tính năng tiện lợi
               khác trên nền tảng.
             </Typography>

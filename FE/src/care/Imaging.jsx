@@ -1,3 +1,4 @@
+import { useAuth } from '../auth/AuthProvider';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Autocomplete, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Pagination, Stack, TextField, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -51,11 +52,12 @@ function Report({ result }) {
   return <Stack spacing={1}><Typography sx={{ whiteSpace: 'pre-wrap' }}><strong>Mô tả khảo sát:</strong> {result.findings}</Typography><Typography sx={{ whiteSpace: 'pre-wrap' }}><strong>Kết luận:</strong> {result.conclusion}</Typography><Typography variant="body2" color="text.secondary">Ghi nhận lúc {date(result.recordedAt)}</Typography>{result.links?.map((url, index) => <Button key={index} href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" sx={{ alignSelf: 'flex-start' }}>Mở tệp kết quả {index + 1}</Button>)}</Stack>;
 }
 export function ImagingOrderDialog({ id, onClose, onSaved }) {
+  const {role}=useAuth();const canEnter=['Admin','Doctor','HeadDoctor','LaboratoryTechnician'].includes(role),canCancel=['Admin','Doctor','HeadDoctor'].includes(role);
   const load = useCallback(signal => get(`/imaging-orders/${id}`, signal), [id]), resource = useRead(load);
   const [order, setOrder] = useState(null), [editing, setEditing] = useState(false), [cancelling, setCancelling] = useState(false), [reason, setReason] = useState('');
   const [form, setForm] = useState({ findings: '', conclusion: '', links: '', correctionReason: '' }), write = useWrite(), notify = useNotify();
   useEffect(() => { if (resource.data) { const value = resource.data.data; setOrder(value); setEditing(value.status === 'pending'); setForm({ findings: value.result?.findings || '', conclusion: value.result?.conclusion || '', links: (value.result?.links || []).join('\n'), correctionReason: '' }); } }, [resource.data]);
-  const set = key => value => setForm(old => ({ ...old, [key]: value })), writable = order && order.status !== 'cancelled' && order.visitId?.status !== 'cancelled';
+  const set = key => value => setForm(old => ({ ...old, [key]: value })), writable = canEnter && order && order.status !== 'cancelled' && order.visitId?.status !== 'cancelled';
   const update = payload => { setOrder(old => ({ ...payload.data, patientId: old.patientId, doctorId: old.doctorId, visitId: old.visitId })); setForm({ findings: payload.data.result?.findings || '', conclusion: payload.data.result?.conclusion || '', links: (payload.data.result?.links || []).join('\n'), correctionReason: '' }); setEditing(false); setCancelling(false); onSaved(); };
   const save = async event => {
     event.preventDefault(); if (!writable) return;
@@ -74,7 +76,7 @@ export function ImagingOrderDialog({ id, onClose, onSaved }) {
         {order.note && <Typography sx={{ whiteSpace: 'pre-wrap' }}>Ghi chú chỉ định: {order.note}</Typography>}
         <ErrorNotice error={write.failure?.message} />{write.failure?.status === 409 && <Alert severity="warning">Dữ liệu hoặc trạng thái vừa thay đổi. Nội dung đang nhập vẫn được giữ; sao chép nếu cần rồi mở lại chỉ định để xem bản mới.</Alert>}
         {order.result && <Report result={order.result} />}
-        {!writable && <Alert severity="info">Chỉ định hoặc lượt khám đã hủy; kết quả được giữ để xem lại.</Alert>}
+        {!writable && <Alert severity="info">Kết quả được giữ để xem lại. Tài khoản cần quyền nhập kết quả và chỉ định chưa hủy để chỉnh sửa.</Alert>}
         {editing && writable && !cancelling && <>
           <Text label="Mô tả kết quả khảo sát" value={form.findings} onChange={set('findings')} rows={4} maxLength={10000} required disabled={write.busy} />
           <Text label="Kết luận chẩn đoán hình ảnh" value={form.conclusion} onChange={set('conclusion')} rows={3} maxLength={5000} required disabled={write.busy} />
@@ -86,7 +88,7 @@ export function ImagingOrderDialog({ id, onClose, onSaved }) {
       </Stack>}
     </DialogContent><DialogActions sx={{ p: 2 }}><Button onClick={onClose} disabled={write.busy}>Đóng</Button>
       {order && !resource.error && !resource.loading && <>
-        {order.status === 'pending' && !cancelling && <Button color="error" onClick={() => setCancelling(true)} disabled={write.busy}>Hủy chỉ định</Button>}
+        {order.status === 'pending' && canCancel && !cancelling && <Button color="error" onClick={() => setCancelling(true)} disabled={write.busy}>Hủy chỉ định</Button>}
         {order.status === 'completed' && !editing && writable && <Button onClick={() => setEditing(true)} disabled={write.busy}>Chỉnh sửa kết quả</Button>}
         {editing && writable && !cancelling && <Button type="submit" variant="contained" disabled={write.busy}>{write.busy ? 'Đang lưu…' : 'Lưu kết quả hình ảnh'}</Button>}
       </>}

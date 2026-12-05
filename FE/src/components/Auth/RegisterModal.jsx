@@ -12,6 +12,7 @@ import {
 import CloseIcon from "@mui/icons-material/Close";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { useSnackbar } from "notistack";
+import { postNonAuth } from "../../services/AxiosInstance";
 
 const SERVICES = [
   "Khám tổng quát",
@@ -55,13 +56,11 @@ function RegisterModal({ open, onClose }) {
 
   const { enqueueSnackbar } = useSnackbar();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!fullName.trim()) {
-      enqueueSnackbar("Vui lòng nhập họ và tên bệnh nhân!", {
-        variant: "error",
-      });
+      enqueueSnackbar("Vui lòng nhập họ và tên bệnh nhân!", { variant: "error" });
       return;
     }
     if (!phoneNumber.trim()) {
@@ -78,33 +77,33 @@ function RegisterModal({ open, onClose }) {
     }
 
     setLoading(true);
+    try {
+      const res = await postNonAuth("/appointment-registrations", {
+        fullName: fullName.trim(),
+        phoneNumber: phoneNumber.trim(),
+        service,
+        appointmentDate,
+        symptoms: symptoms.trim(),
+      });
 
-    // Lưu thông tin đăng ký khám vào localStorage để kiểm tra/hiển thị nếu cần
-    const existingBookings = JSON.parse(
-      localStorage.getItem("quickRegistrations") || "[]"
-    );
-    existingBookings.push({
-      id: Date.now(),
-      fullName: fullName.trim(),
-      phoneNumber: phoneNumber.trim(),
-      service,
-      appointmentDate,
-      symptoms: symptoms.trim(),
-      createdAt: new Date().toISOString(),
-    });
-    localStorage.setItem(
-      "quickRegistrations",
-      JSON.stringify(existingBookings)
-    );
-
-    setTimeout(() => {
+      if (res && res.success) {
+        enqueueSnackbar(
+          res.data?.message ||
+            "Đã lưu yêu cầu đăng ký khám. Lễ tân sẽ liên hệ để xác nhận lịch hẹn.",
+          { variant: "success", autoHideDuration: 6000 }
+        );
+        if (onClose) onClose();
+      } else {
+        enqueueSnackbar(
+          res?.error || "Đăng ký thất bại, vui lòng kiểm tra lại!",
+          { variant: "error" }
+        );
+      }
+    } catch (error) {
+      enqueueSnackbar("Không thể kết nối tới máy chủ!", { variant: "error" });
+    } finally {
       setLoading(false);
-      enqueueSnackbar(
-        "Đăng ký khám thành công! Bệnh viện sẽ liên hệ qua SMS/điện thoại để xác nhận.",
-        { variant: "success" }
-      );
-      if (onClose) onClose();
-    }, 300);
+    }
   };
 
   return (
@@ -118,7 +117,7 @@ function RegisterModal({ open, onClose }) {
           borderRadius: "16px",
           overflow: "hidden",
           maxWidth: "940px",
-          boxShadow: "0 20px 50px rgba(0,0,0,0.18)",
+          boxShadow: "0 20px 50px rgba(14, 0, 0, 0.18)",
         },
       }}
     >
@@ -133,7 +132,7 @@ function RegisterModal({ open, onClose }) {
         <Box
           sx={{
             width: { xs: "100%", md: "38%" },
-            backgroundColor: "#00964b",
+            backgroundColor: "#16A0D1",
             color: "#ffffff",
             p: { xs: 3, md: 4 },
             display: "flex",
@@ -158,11 +157,11 @@ function RegisterModal({ open, onClose }) {
               <Typography variant="body2" sx={{ lineHeight: 1.65 }}>
                 Quý khách vui lòng đặt lịch hẹn khám qua website trước 24 giờ
                 để nhận được sự hỗ trợ tốt nhất từ{" "}
-                <strong>THEDUCK HOSPITAL</strong>.
+                <strong>Hopital Medical Smart</strong>.
               </Typography>
 
               <Typography variant="body2" sx={{ lineHeight: 1.65 }}>
-                Sau khi đặt hẹn, quý khách chờ tin nhắn SMS hoặc cuộc gọi từ
+                Sau khi đặt hẹn, quý khách chờ cuộc gọi từ
                 bệnh viện để xác nhận lịch khám thành công.
               </Typography>
 
@@ -187,8 +186,8 @@ function RegisterModal({ open, onClose }) {
           >
             <Box
               component="img"
-              src="/logo192.png"
-              alt="THEDUCK HOSPITAL"
+              src="https://res.cloudinary.com/dp44jz9xp/image/upload/v1795605003/minilogo-removebg.png"
+              alt="Hopital Medical Smart"
               sx={{
                 width: 54,
                 height: 54,
@@ -207,10 +206,10 @@ function RegisterModal({ open, onClose }) {
                   letterSpacing: "0.5px",
                 }}
               >
-                THEDUCK HOSPITAL
+                Hopital Medical Smart
               </Typography>
               <Typography sx={{ fontSize: "11px", opacity: 0.9 }}>
-                Hết lòng vì dân - Nâng tầm y tế
+                Y học thông minh - sức khỏe bền vững
               </Typography>
             </Box>
           </Stack>
@@ -237,7 +236,7 @@ function RegisterModal({ open, onClose }) {
               position: "absolute",
               top: 16,
               right: 16,
-              color: "#00964b",
+              color: "#16A0D1",
             }}
           >
             <CloseIcon />
@@ -299,7 +298,7 @@ function RegisterModal({ open, onClose }) {
                   IconComponent: (props) => (
                     <KeyboardArrowDownIcon
                       {...props}
-                      sx={{ color: "#00964b", mr: 1 }}
+                      sx={{ color: "#16A0D1", mr: 1 }}
                     />
                   ),
                   renderValue: (selected) => {
@@ -375,8 +374,8 @@ function RegisterModal({ open, onClose }) {
                 disabled={loading}
                 variant="contained"
                 sx={{
-                  backgroundColor: "#00964b",
-                  "&:hover": { backgroundColor: "#007a3d" },
+                  backgroundColor: "#16A0D1",
+                  "&:hover": { backgroundColor: "#4fbde6" },
                   borderRadius: "10px",
                   width: "260px",
                   height: "46px",

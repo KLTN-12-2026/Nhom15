@@ -12,6 +12,7 @@ exports.getClinicalRecord = async (req, res) => {
       .populate('patientId', 'patientCode fullName dateOfBirth gender')
       .populate('doctorId', 'doctorCode fullName specialty isActive').lean();
     if (!visit) return res.status(404).json({ message: 'Không tìm thấy lượt khám.' });
+    await require('../utils/clinicalAccess').assertVisit(req.user,visit);
     const data = await ClinicalRecord.findById(visit._id).lean();
     if (data && (String(data.patientId) !== String(visit.patientId?._id) || String(data.doctorId) !== String(visit.doctorId?._id)))
       throw new ClinicalError(409, 'Bệnh nhân hoặc bác sĩ phụ trách đã thay đổi. Vui lòng liên hệ người quản trị để kiểm tra hồ sơ.', 'ASSIGNMENT_CHANGED');
@@ -40,6 +41,7 @@ exports.saveClinicalRecord = async (req, res) => {
           ? 'Chỉ lưu thông tin khi lượt khám đang diễn ra. Vui lòng kiểm tra lại trạng thái lượt khám.'
           : 'Không tìm thấy lượt khám.', exists ? 'VISIT_LOCKED' : 'VISIT_NOT_FOUND');
       }
+      await require('../utils/clinicalAccess').assertVisit(req.user,visit,session);
       if (!visit.doctorId) throw new ClinicalError(409, 'Lượt khám chưa có bác sĩ phụ trách.', 'DOCTOR_REQUIRED');
       // Không chạy song song các thao tác trong cùng transaction.
       const doctor = await Doctor.findById(visit.doctorId).session(session).lean();
@@ -53,7 +55,7 @@ exports.saveClinicalRecord = async (req, res) => {
         if (body.expectedVersion !== null) throw new ClinicalError(409, 'Thông tin khám đã thay đổi. Vui lòng xem bản mới trước khi tiếp tục.', 'RECORD_CHANGED');
         const [created] = await ClinicalRecord.create([{
           _id: visit._id, visitId: visit._id, patientId: visit.patientId, doctorId: visit.doctorId,
-          clinicalNotes: body.clinicalNotes, diagnosis: body.diagnosis, recordedAt: now
+          clinicalNotes: body.clinicalNotes, diagnosis: body.diagnosis, preliminaryDiagnosis: body.preliminaryDiagnosis, recordedAt: now
         }], { session });
         return created.toObject();
       }
@@ -61,14 +63,14 @@ exports.saveClinicalRecord = async (req, res) => {
         throw new ClinicalError(409, 'Thông tin khám vừa được cập nhật. Vui lòng xem bản mới trước khi tiếp tục.', 'RECORD_CHANGED');
       if (String(previous.patientId) !== String(visit.patientId) || String(previous.doctorId) !== String(visit.doctorId))
         throw new ClinicalError(409, 'Bệnh nhân hoặc bác sĩ phụ trách đã thay đổi. Vui lòng liên hệ người quản trị để kiểm tra hồ sơ.', 'ASSIGNMENT_CHANGED');
-      if (previous.clinicalNotes === body.clinicalNotes && previous.diagnosis === body.diagnosis)
+      if (previous.clinicalNotes === body.clinicalNotes && previous.diagnosis === body.diagnosis && (previous.preliminaryDiagnosis || '') === body.preliminaryDiagnosis)
         throw new ClinicalError(400, 'Nội dung khám chưa có thay đổi để lưu.', 'NOT_CHANGED');
       if (!body.correctionReason) throw new ClinicalError(400, 'Vui lòng nhập lý do chỉnh sửa thông tin khám.', 'CORRECTION_REASON_REQUIRED');
       const updated = await ClinicalRecord.findOneAndUpdate(
         { _id: previous._id, version: body.expectedVersion },
-        { $set: { clinicalNotes: body.clinicalNotes, diagnosis: body.diagnosis, recordedAt: now },
+        { $set: { clinicalNotes: body.clinicalNotes, diagnosis: body.diagnosis, preliminaryDiagnosis: body.preliminaryDiagnosis, recordedAt: now },
           $inc: { version: 1 }, $push: { history: {
-            version: previous.version, clinicalNotes: previous.clinicalNotes, diagnosis: previous.diagnosis,
+            version: previous.version, clinicalNotes: previous.clinicalNotes, diagnosis: previous.diagnosis, preliminaryDiagnosis: previous.preliminaryDiagnosis || '',
             recordedAt: previous.recordedAt, changedAt: now,
             changedByDoctorId: visit.doctorId, correctionReason: body.correctionReason
           } } }, { session, returnDocument: 'after', runValidators: true }

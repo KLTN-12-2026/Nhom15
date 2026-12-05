@@ -186,8 +186,8 @@ const contactItems = [
     icon: <HeadsetMicOutlinedIcon />,
   },
   {
-    display: "Email: admin@theduckhospital.onmicrosoft.com",
-    href: "mailto:admin@theduckhospital.onmicrosoft.com",
+    display: "Email: admin@HospitalMedicalSmart.onmicrosoft.com",
+    href: "mailto:admin@HospitalMedicalSmart.onmicrosoft.com",
     icon: <AttachEmailOutlinedIcon />,
   },
 ];
@@ -286,7 +286,7 @@ function RightNavBar(props) {
           width="100%"
           paddingX={2}
         >
-          <StyledLogo image="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1701511186/Medical-removebg-preview_v5hwdt.png" />
+          <StyledLogo image="https://res.cloudinary.com/dp44jz9xp/image/upload/v1795604660/biglogo-removebg.png" />
           <IconButton
             sx={{
               border: "1px solid #484040",

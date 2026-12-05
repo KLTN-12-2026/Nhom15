@@ -21,34 +21,47 @@ const statusOptions = [
   },
   {
     value: true,
-    name: "Ngưng hoạt động",
+    name: "Đã bị khóa",
   },
 ];
 
 const roleOptions = [
+  { value: "Pharmacist", name: "Dược sĩ" },
   {
-    value: "PATIENT",
+    value: "User",
     name: "Bệnh nhân",
   },
   {
-    value: "DOCTOR",
+    value: "Doctor",
     name: "Bác sĩ",
   },
   {
-    value: "NURSE",
+    value: "HeadDoctor",
+    name: "Trưởng khoa",
+  },
+  {
+    value: "Nurse",
     name: "Điều dưỡng",
   },
   {
-    value: "CASHIER",
+    value: "HeadNurse",
+    name: "Điều dưỡng trưởng",
+  },
+  {
+    value: "Cashier",
     name: "Thu ngân",
   },
   {
-    value: "SUPPORT_AGENT",
+    value: "SupportAgent",
     name: "Hỗ trợ viên",
   },
   {
-    value: "LABORATORY_TECHNICIAN",
+    value: "LaboratoryTechnician",
     name: "Bác sĩ xét nghiệm",
+  },
+  {
+    value: "Admin",
+    name: "Quản trị viên",
   },
 ];
 
@@ -81,6 +94,7 @@ function AccountListPage(props) {
         prev.filter((item) => item !== event.target.value)
       );
     }
+    setFilterButtonClicked(true);
   };
 
   const [selectedStatus, setSelectedStatus] = useState([]);
@@ -92,22 +106,29 @@ function AccountListPage(props) {
         prev.filter((item) => item !== (event.target.value === "true"))
       );
     }
+    setFilterButtonClicked(true);
   };
 
   const handleGetAccounts = useCallback(async () => {
     if (!filterButtonClicked) return;
     const response = await getPaginationAccounts({
       search: search.trim(),
-      page: pageChange ? page - 1 : 0,
-      limit: limit,
-      accountRole: selectedRole,
-      accountStatus: selectedStatus,
     });
     if (response.success) {
-      setAccounts(response.data.data.accounts);
-      setTotalItems(response.data.data.total);
-      setPage(response.data.data.page + 1);
-      setLimit(response.data.data.limit);
+      let list = response.data.data || [];
+      if (selectedRole.length > 0) {
+        list = list.filter((item) => selectedRole.includes(item.role));
+      }
+      if (selectedStatus.length > 0) {
+        list = list.filter((item) =>
+          selectedStatus.includes(Boolean(item.isLocked))
+        );
+      }
+      const currentPage = pageChange ? page : 1;
+      const startIndex = (currentPage - 1) * limit;
+      setAccounts(list.slice(startIndex, startIndex + limit));
+      setTotalItems(list.length);
+      setPage(currentPage);
     } else enqueueSnackbar("Đã có lỗi xảy ra", { variant: "error" });
     setFilterButtonClicked(false);
     setPageChange(false);
@@ -180,11 +201,12 @@ function AccountListPage(props) {
                         roleOptions.find((i) => i.value === item)?.name
                       }
                       key={index}
-                      onDelete={() =>
+                      onDelete={() => {
                         setSelectedRole((prev) =>
                           prev.filter((i) => i !== item)
-                        )
-                      }
+                        );
+                        setFilterButtonClicked(true);
+                      }}
                     />
                   ))}
                   {selectedStatus.map((item, index) => (
@@ -192,11 +214,12 @@ function AccountListPage(props) {
                       color="warning"
                       label={statusOptions.find((i) => i.value === item)?.name}
                       key={index}
-                      onDelete={() =>
+                      onDelete={() => {
                         setSelectedStatus((prev) =>
                           prev.filter((i) => i !== item)
-                        )
-                      }
+                        );
+                        setFilterButtonClicked(true);
+                      }}
                     />
                   ))}
                 </Stack>
@@ -230,6 +253,7 @@ function AccountListPage(props) {
                 onRowsPerPageChange={handleRowsPerPageChange}
                 page={page}
                 rowsPerPage={limit}
+                onRefresh={() => setFilterButtonClicked(true)}
               />
             </Stack>
           </Stack>

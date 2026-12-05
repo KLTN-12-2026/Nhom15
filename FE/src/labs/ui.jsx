@@ -68,7 +68,7 @@ export function Flag({ order, result = order?.result }) {
   return <Chip label={label} color={item[1]} size="small" variant={item[1] === 'error' ? 'filled' : 'outlined'} sx={{ height: 'auto', minHeight: 28, '& .MuiChip-label': { py: 0.5, whiteSpace: 'normal' } }} />;
 }
 export function OrderStatus({ value }) {
-  const item = { pending: ['Chờ kết quả', 'warning'], completed: ['Đã có kết quả', 'success'], cancelled: ['Đã hủy', 'default'] }[value] || [value, 'default'];
+  const item = { pending: ['Chờ kết quả', 'warning'], in_progress: ['Đang thực hiện','info'], completed: ['Đã có kết quả', 'success'], cancelled: ['Đã hủy', 'default'] }[value] || [value, 'default'];
   return <Chip label={item[0]} color={item[1]} size="small" variant="outlined" />;
 }
 export function ResultValue({ result, snapshot }) {

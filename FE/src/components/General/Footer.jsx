@@ -20,7 +20,7 @@ function Footer(props) {
           }}
         >
           <img
-            src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1701430503/THEDUCK__1_-removebg-preview_iag4sd.png"
+            src="https://res.cloudinary.com/dp44jz9xp/image/upload/v1795605003/minilogo-removebg.png"
             alt="img"
             width="100%"
           />
@@ -54,16 +54,16 @@ function Footer(props) {
               textTransform: "uppercase",
             }}
           >
-            The Duck Hospital
+            Hospital Medical Smart
           </Typography>
           <Typography variant="body2">
-            Địa chỉ: Đà Nẵng tôi iu 
+            Địa chỉ: 03 Quang Trung, Hải Châu, Đà Nẵng, Việt Nam 
           </Typography>
           <Typography variant="body2">
-            Website: https://the-duck-hospital.web.app
+            Website: https://Hospital-medical-smart.web.app
           </Typography>
           <Typography variant="body2">
-            Email: admin@theduckhospital.onmicrosoft.com
+            Email: admin@Hospital-medical-smart.onmicrosoft.com
           </Typography>
           <Typography variant="body2">Điện thoại: 115</Typography>
         </Stack>
@@ -136,7 +136,7 @@ function Footer(props) {
             color: "#fff",
           }}
         >
-          © 2023 The Duck Hospital. All rights reserved.
+          © 2026 Hospital Medical Smart.
         </Typography>
       </Grid>
     </StyledFooter>

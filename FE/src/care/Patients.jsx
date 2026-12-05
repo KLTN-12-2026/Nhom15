@@ -1,3 +1,5 @@
+import { useAuth } from '../auth/AuthProvider';
+import { canReceivePatients } from './access';
 import React, { useCallback, useState } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Autocomplete, Box, Button, Divider, MenuItem, Pagination, Stack, TextField, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -82,10 +84,11 @@ function PatientRecord({ patientId }) {
 }
 export default function Patients() {
   const { patientId } = useParams(), navigate = useNavigate();
+  const {role}=useAuth(); const clinicalRole=['Admin','Doctor','HeadDoctor'].includes(role); const selectedPatient=patients => patients?.find(p=>p._id===patientId);
   const load = useCallback(signal => listPatients(signal), []), patients = useRead(load);
   return <Stack spacing={3}>
     <PageTitle title="Hồ sơ và quá trình điều trị" description="Tra cứu tiền sử, dị ứng, bệnh nền và các lượt khám của bệnh nhân." />
     <Panel><ErrorNotice error={patients.error} onRetry={patients.reload} /><Autocomplete options={patients.data || []} value={patients.data?.find(p => p._id === patientId) || null} loading={patients.loading} getOptionLabel={p => `${p.fullName} · ${p.patientCode} · ${p.phone || ''}`} isOptionEqualToValue={(a, b) => a._id === b._id} onChange={(_, p) => navigate(p ? `/care/patients/${p._id}` : '/care/patients')} renderInput={props => <TextField {...props} label="Chọn bệnh nhân" />} /></Panel>
-    {patientId ? <PatientRecord key={patientId} patientId={patientId} /> : <Alert severity="info">Chọn bệnh nhân để xem hồ sơ và lịch sử điều trị.</Alert>}
+    {patientId ? clinicalRole ? <PatientRecord key={patientId} patientId={patientId} /> : <Panel><Typography variant="h6">Thông tin tiếp nhận</Typography><Typography>{selectedPatient(patients.data)?.fullName} · {selectedPatient(patients.data)?.patientCode}</Typography><Typography>Số điện thoại: {selectedPatient(patients.data)?.phone || 'Chưa có'}</Typography>{canReceivePatients(role) && <Button component={Link} to="/care/reception">Mở tiếp nhận</Button>}</Panel> : <Alert severity="info">Chọn bệnh nhân để xem hồ sơ và lịch sử điều trị.</Alert>}
   </Stack>;
 }

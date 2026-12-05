@@ -91,12 +91,20 @@ function Support(props) {
                 alignItems: "center",
               }}
             >
-              <img
-                height="80px"
-                width="80px"
-                src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1702201304/md_5aff6081b74c8-removebg-preview_yeisxb.png"
-                alt="icon-hospital"
-              />
+              <Box
+                component="a"
+                href="https://www.facebook.com/profile.php?id=61596961150977"
+                target="_blank"
+                rel="noopener noreferrer"
+                sx={{ display: "inline-flex" }}
+              >
+                <img
+                  height="80px"
+                  width="80px"
+                  src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1702201304/md_5aff6081b74c8-removebg-preview_yeisxb.png"
+                  alt="Hỗ trợ qua Facebook"
+                />
+              </Box>
               <Typography
                 variant="body1"
                 sx={{
@@ -107,12 +115,18 @@ function Support(props) {
                 Hỗ trợ qua Facebook
               </Typography>
               <Typography
+                component="a"
+                href="https://www.facebook.com/profile.php?id=61596961150977"
+                target="_blank"
+                rel="noopener noreferrer"
                 variant="body2"
                 sx={{
                   fontSize: "16px",
                   fontWeight: "500",
                   marginTop: "8px",
                   textAlign: "justify",
+                  textDecoration: "none",
+                  color: "inherit",
                   ":hover": {
                     color: "#179ecf",
                     cursor: "pointer",
@@ -146,12 +160,20 @@ function Support(props) {
                 alignItems: "center",
               }}
             >
-              <img
-                height="80px"
-                width="95px"
-                src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1702201167/logo-zalo-02-removebg-preview_wvnztk.png"
-                alt="icon-hospital"
-              />
+              <Box
+                component="a"
+                href="https://zalo.me/0852003307"
+                target="_blank"
+                rel="noopener noreferrer"
+                sx={{ display: "inline-flex" }}
+              >
+                <img
+                  height="80px"
+                  width="95px"
+                  src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1702201167/logo-zalo-02-removebg-preview_wvnztk.png"
+                  alt="Hỗ trợ qua Zalo"
+                />
+              </Box>
               <Typography
                 variant="body1"
                 sx={{
@@ -162,12 +184,18 @@ function Support(props) {
                 Hỗ trợ qua Zalo
               </Typography>
               <Typography
+                component="a"
+                href="https://zalo.me/0852003307"
+                target="_blank"
+                rel="noopener noreferrer"
                 variant="body2"
                 sx={{
                   fontSize: "16px",
                   fontWeight: "500",
                   marginTop: "8px",
                   textAlign: "justify",
+                  textDecoration: "none",
+                  color: "inherit",
                   ":hover": {
                     color: "#179ecf",
                     cursor: "pointer",
@@ -205,7 +233,7 @@ function Support(props) {
               <img
                 height="80px"
                 width="80px"
-                src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1702201420/1702200726733.089_fsnxlv.png"
+                src="https://res.cloudinary.com/dp44jz9xp/image/upload/v1796370006/QRzalo.jpg"
                 alt="icon-hospital"
               />
               <Typography

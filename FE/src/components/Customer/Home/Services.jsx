@@ -1,222 +1,278 @@
-import { Box, Grid, Stack, Typography, useMediaQuery } from "@mui/material";
 import React from "react";
-import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos";
-import { useNavigate } from "react-router-dom";
+import {
+  Box,
+  Container,
+  Typography,
+  Button,
+} from "@mui/material";
 
-function Services(props) {
-  const isLgUp = useMediaQuery((theme) => theme.breakpoints.up("lg"));
-  const navigate = useNavigate();
+import { Link } from "react-router-dom";
+
+import LocalHospitalOutlinedIcon from "@mui/icons-material/LocalHospitalOutlined";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import SupportAgentOutlinedIcon from "@mui/icons-material/SupportAgentOutlined";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
+
+const services = [
+  {
+    icon: LocalHospitalOutlinedIcon,
+    title: "Dịch vụ khẩn cấp",
+    description:
+      "Hỗ trợ tiếp cận dịch vụ y tế khi bạn cần được chăm sóc trong các trường hợp khẩn cấp.",
+    action: "Cấp cứu: 115",
+    color: "#e45b65",
+    background: "#fff0f1",
+    href: "tel:115",
+  },
+  {
+    icon: CalendarMonthOutlinedIcon,
+    title: "Đặt khám trực tuyến",
+    description:
+      "Chủ động lựa chọn bác sĩ, chuyên khoa và thời gian khám phù hợp. Tiết kiệm thời gian và công sức.",
+    action: "Đặt khám ngay",
+    color: "#179ecf",
+    background: "#e8f5ff",
+    path: "/choose-patient-profiles",
+  },
+  {
+    icon: SupportAgentOutlinedIcon,
+    title: "Hỗ trợ khách hàng",
+    description:
+      "Tư vấn, giải đáp thắc mắc và hỗ trợ bệnh nhân trong quá trình sử dụng các dịch vụ của Hospital Medical Smart.",
+    action: "Liên hệ hỗ trợ",
+    color: "#16a89b",
+    background: "#e4f7f2",
+    path: "/support",
+  },
+];
+
+function Services() {
   return (
     <Box
+      component="section"
       sx={{
-        paddingX: isLgUp ? "160px" : "15px",
-        py: isLgUp ? "100px" : "80px",
-        backgroundColor: "#fff",
+        position: "relative",
+        display: "block",
         width: "100%",
+        height: "auto",
+        maxHeight: "none",
+        flexShrink: 0,
+        boxSizing: "border-box",
+        backgroundColor: "#f5fafd",
+        py: { xs: 6, md: 8 },
+
+        "@media (prefers-reduced-motion: reduce)": {
+          "& *": {
+            transition: "none !important",
+          },
+        },
       }}
     >
-      <Grid container spacing={2}>
-        <Grid item xs={12} md={4} sx={{ paddingX: "15px" }}>
-          <Box
-            className="col-md-4"
+      <Container maxWidth="lg">
+
+        {/* Tiêu đề khu vực dịch vụ */}
+        <Box
+          sx={{
+            textAlign: "center",
+            mb: 5,
+          }}
+        >
+          <Typography
             sx={{
-              padding: "30px",
-              width: "100%",
-              height: "100%", // Chiều cao của Box là 100%
-              ":hover": {
-                boxShadow:
-                  "rgba(17, 17, 26, 0.1) 0px 4px 16px, rgba(17, 17, 26, 0.05) 0px 8px 32px",
-              },
+              color: "#179ecf",
+              fontSize: 13,
+              fontWeight: 700,
+              letterSpacing: "2px",
+              mb: 1.5,
             }}
           >
-            <Stack
-              direction="row"
-              spacing={2}
-              sx={{
-                alignItems: "center",
-              }}
-            >
-              <img
-                height="40px"
-                width="43px"
-                src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1702187406/icon1.png_kmzx5m.webp"
-                alt="icon-hospital"
-              />
-              <Typography
-                variant="body1"
-                sx={{
-                  fontSize: "18px",
-                  fontWeight: "700",
-                }}
-              >
-                Dịch vụ khẩn cấp
-              </Typography>
-            </Stack>
-            <Typography
-              variant="body2"
-              sx={{
-                fontSize: "16px",
-                fontWeight: "400",
-                marginTop: "16px",
-                textAlign: "justify",
-              }}
-            >
-              Chúng tôi có một đội ngũ y tế chuyên nghiệp luôn sẵn sàng phục vụ
-              bạn những lúc khẩn cấp.
-            </Typography>
-            <Typography
-              variant="body2"
-              sx={{
-                fontSize: "16px",
-                fontWeight: "500",
-                marginTop: "8px",
-                textAlign: "justify",
-                ":hover": {
-                  color: "#179ecf",
-                  cursor: "pointer",
-                },
-              }}
-            >
-              Gọi ngay: 1900 1008
-            </Typography>
-          </Box>
-        </Grid>
-        <Grid item xs={12} md={4} sx={{ paddingX: "15px" }}>
-          <Box
-            className="col-md-4"
+            DỊCH VỤ Y TẾ
+          </Typography>
+
+          <Typography
+            component="h2"
             sx={{
-              padding: "30px",
-              width: "100%",
-              height: "100%", // Chiều cao của Box là 100%
-              ":hover": {
-                boxShadow:
-                  "rgba(17, 17, 26, 0.1) 0px 4px 16px, rgba(17, 17, 26, 0.05) 0px 8px 32px",
-              },
+              color: "#123c5a",
+              fontSize: { xs: 28, sm: 32, md: 38 },
+              fontWeight: 800,
+              lineHeight: 1.3,
+              mb: 2,
             }}
           >
-            <Stack
-              direction="row"
-              spacing={2}
-              sx={{
-                alignItems: "center",
-              }}
-            >
-              <img
-                height="40px"
-                width="40px"
-                src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1702187406/icon2.png_gl7ogl.webp"
-                alt="icon-hospital"
-              />
-              <Typography
-                variant="body1"
-                sx={{
-                  fontSize: "18px",
-                  fontWeight: "700",
-                }}
-              >
-                Đặt khám trực tuyến
-              </Typography>
-            </Stack>
-            <Typography
-              variant="body2"
-              sx={{
-                fontSize: "16px",
-                fontWeight: "400",
-                marginTop: "16px",
-                textAlign: "justify",
-              }}
-            >
-              The Duck Hospital cung cấp dịch vụ đặt khám nhanh chóng, tiết kiệm
-              thời gian và an toàn.
-            </Typography>
-            <Typography
-              variant="body2"
-              sx={{
-                fontSize: "16px",
-                fontWeight: "500",
-                marginTop: "8px",
-                textAlign: "justify",
-                alignItems: "center",
-                ":hover": {
-                  color: "#179ecf",
-                  cursor: "pointer",
-                },
-              }}
-              onClick={() => navigate("/choose-patient-profiles")}
-            >
-              Đặt khám ngay{" "}
-              <ArrowForwardIosIcon
-                sx={{ fontSize: "14px", paddingTop: "4px" }}
-              />
-            </Typography>
-          </Box>
-        </Grid>
-        <Grid item xs={12} md={4} sx={{ paddingX: "15px" }}>
-          <Box
-            className="col-md-4"
+            Đồng hành cùng sức khỏe của bạn
+          </Typography>
+
+          <Typography
             sx={{
-              padding: "30px",
-              width: "100%",
-              height: "100%", // Chiều cao của Box là 100%
-              ":hover": {
-                boxShadow:
-                  "rgba(17, 17, 26, 0.1) 0px 4px 16px, rgba(17, 17, 26, 0.05) 0px 8px 32px",
-              },
+              color: "#64748b",
+              fontSize: 16,
+              lineHeight: 1.8,
+              maxWidth: 650,
+              mx: "auto",
             }}
           >
-            <Stack
-              direction="row"
-              spacing={2}
-              sx={{
-                alignItems: "center",
-              }}
-            >
-              <img
-                height="40px"
-                width="40px"
-                src="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1702187406/icon3.png_cvlzau.webp"
-                alt="icon-hospital"
-              />
-              <Typography
-                variant="body1"
+            Trải nghiệm dịch vụ chăm sóc sức khỏe tiện lợi,
+            hiện đại cùng Hospital Medical Smart.
+          </Typography>
+
+          <Box
+            sx={{
+              width: 65,
+              height: 4,
+              borderRadius: "10px",
+              background:
+                "linear-gradient(90deg, #179ecf, #16b8a6)",
+              mx: "auto",
+              mt: 3,
+            }}
+          />
+        </Box>
+
+        {/* Danh sách dịch vụ */}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "1fr",
+              md: "repeat(3, minmax(0, 1fr))",
+            },
+            gap: 3,
+            alignItems: "stretch",
+          }}
+        >
+          {services.map((service) => {
+            const Icon = service.icon;
+
+            return (
+              <Box
+                key={service.title}
                 sx={{
-                  fontSize: "18px",
-                  fontWeight: "700",
+                  position: "relative",
+                  overflow: "hidden",
+                  display: "flex",
+                  flexDirection: "column",
+                  minWidth: 0,
+                  backgroundColor: "#ffffff",
+                  border: "1px solid #e0ebf2",
+                  borderRadius: "20px",
+                  p: { xs: 3, md: 4 },
+                  boxSizing: "border-box",
+                  boxShadow:
+                    "0 8px 30px rgba(18,60,90,0.06)",
+                  transition: "all 0.3s ease",
+
+                  "&:hover": {
+                    borderColor: service.color,
+                    boxShadow:
+                      "0 15px 40px rgba(18,60,90,0.12)",
+                  },
                 }}
               >
-                Hỗ trợ phục vụ 24/7
-              </Typography>
-            </Stack>
-            <Typography
-              variant="body2"
-              sx={{
-                fontSize: "16px",
-                fontWeight: "400",
-                marginTop: "16px",
-                textAlign: "justify",
-              }}
-            >
-              Chúng tôi luôn sẵn sàng giúp đỡ bạn bất cứ khi nào bạn cần. Hãy
-              liên hệ với chúng tôi ngay nhé.
-            </Typography>
-            <Typography
-              variant="body2"
-              sx={{
-                fontSize: "16px",
-                fontWeight: "500",
-                marginTop: "8px",
-                textAlign: "justify",
-                ":hover": {
-                  color: "#179ecf",
-                  cursor: "pointer",
-                },
-              }}
-            >
-              Liên hệ với chúng tôi
-            </Typography>
-          </Box>
-        </Grid>
-      </Grid>
+                {/* Đường màu phía trên */}
+                <Box
+                  sx={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    height: 4,
+                    backgroundColor: service.color,
+                  }}
+                />
+
+                {/* Icon dịch vụ */}
+                <Box
+                  sx={{
+                    width: 65,
+                    height: 65,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: "17px",
+                    backgroundColor: service.background,
+                    mb: 3,
+                  }}
+                >
+                  <Icon
+                    sx={{
+                      color: service.color,
+                      fontSize: 34,
+                    }}
+                  />
+                </Box>
+
+                {/* Tên dịch vụ */}
+                <Typography
+                  component="h3"
+                  sx={{
+                    color: "#123c5a",
+                    fontSize: 21,
+                    fontWeight: 700,
+                    mb: 1.5,
+                  }}
+                >
+                  {service.title}
+                </Typography>
+
+                {/* Mô tả dịch vụ */}
+                <Typography
+                  sx={{
+                    color: "#64748b",
+                    fontSize: 15,
+                    lineHeight: 1.9,
+                    mb: 3,
+                    flexGrow: 1,
+                  }}
+                >
+                  {service.description}
+                </Typography>
+
+                {/* Nút chức năng */}
+                <Box
+                  sx={{
+                    borderTop: "1px solid #e8eef3",
+                    pt: 2,
+                    mt: "auto",
+                  }}
+                >
+                  <Button
+                    component={service.href ? "a" : Link}
+                    {...(
+                      service.href
+                        ? { href: service.href }
+                        : { to: service.path }
+                    )}
+                    endIcon={
+                      service.href ? (
+                        <PhoneOutlinedIcon />
+                      ) : (
+                        <ArrowForwardIcon />
+                      )
+                    }
+                    sx={{
+                      width: "100%",
+                      justifyContent: "space-between",
+                      color: service.color,
+                      fontSize: 15,
+                      fontWeight: 700,
+                      textTransform: "none",
+                      px: 0,
+
+                      "&:hover": {
+                        backgroundColor: "transparent",
+                        opacity: 0.8,
+                      },
+                    }}
+                  >
+                    {service.action}
+                  </Button>
+                </Box>
+              </Box>
+            );
+          })}
+        </Box>
+      </Container>
     </Box>
   );
 }

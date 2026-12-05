@@ -1,5 +1,6 @@
 import CloseIcon from "@mui/icons-material/Close";
 import {
+  Alert,
   Button,
   CardMedia,
   Dialog,
@@ -11,7 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import React, { useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import FormatCurrency from "../General/FormatCurrency";
 import { createBookingAndMedicalRecord } from "../../services/nurse/BookingServices";
 import { enqueueSnackbar } from "notistack";
@@ -23,6 +24,11 @@ function ChooseDocterForCounter(props) {
   const [openDialog, setOpenDialog] = useState(false);
   const [openPrintDialog, setOpenPrintDialog] = useState(false);
   const [medicalBill, setMedicalBill] = useState({});
+  const [visitId, setVisitId] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  const requestId = useRef(null);
+  if (!requestId.current) requestId.current = window.crypto?.randomUUID?.() || `receive_${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const patientProfile = useLocation().state?.patientProfile;
   const componentRef = useRef();
   const handlePrint = useReactToPrint({
@@ -30,20 +36,17 @@ function ChooseDocterForCounter(props) {
   });
 
   const handleCreateBookingAndMedicalExam = async () => {
-    const response = await createBookingAndMedicalRecord(
-      patientProfile.patientProfileId,
-      doctorSchedule.doctorScheduleId
-    );
-
-    if (response.success) {
-      setOpenDialog(false);
-      setMedicalBill(response.data.data);
-      setOpenPrintDialog(true);
-    } else
-      enqueueSnackbar("Đã xảy ra lỗi khi tạo phiếu khám", {
-        variant: "error",
-      });
+    if (saving.current || !patientProfile) return;
+    saving.current = true; setBusy(true);
+    try {
+      const response = await createBookingAndMedicalRecord(patientProfile.patientProfileId, doctorSchedule.doctorScheduleId, requestId.current);
+      const data = response.data?.data;
+      if (response.success && data?.visit?._id) {
+        setOpenDialog(false); setMedicalBill(data.booking); setVisitId(data.visit._id); setOpenPrintDialog(true);
+      } else enqueueSnackbar(response.error || 'Chưa xác nhận được tiếp nhận. Vui lòng tra cứu lại trước khi gửi tiếp.', { variant: 'error' });
+    } finally { saving.current = false; setBusy(false); }
   };
+  if (!patientProfile) return <Alert severity="info" action={<Button component={Link} to="/nurse-counter">Chọn hồ sơ</Button>}>Chọn hồ sơ bệnh nhân trước khi tạo phiếu khám.</Alert>;
   return (
     <>
       <Stack
@@ -128,7 +131,7 @@ function ChooseDocterForCounter(props) {
               }}
             >
               Giới tính:{" "}
-              {doctorSchedule?.doctorGender === "MALE" ? "Nam" : "Nữ"}
+              {doctorSchedule?.doctorGender === "MALE" ? "Nam" : doctorSchedule?.doctorGender === "FEMALE" ? "Nữ" : "Chưa cập nhật"}
             </Typography>
           </Stack>
           <Stack
@@ -223,7 +226,7 @@ function ChooseDocterForCounter(props) {
 
       <Dialog onClose={() => setOpenDialog(false)} open={openDialog}>
         <DialogTitle sx={{ m: 0, p: 2 }} id="customized-dialog-title">
-          Thanh toán
+          Xác nhận tiếp nhận
         </DialogTitle>
 
         <IconButton
@@ -239,7 +242,7 @@ function ChooseDocterForCounter(props) {
           <CloseIcon />
         </IconButton>
         <DialogContent dividers>
-          Xác nhận thanh toán hoá đơn của bệnh nhân{" "}
+          Xác nhận tạo phiếu khám của bệnh nhân{" "}
           <span style={{ color: "#0096c8", fontWeight: "500" }}>
             {patientProfile.patientCode} - {patientProfile.fullName}
           </span>
@@ -250,9 +253,10 @@ function ChooseDocterForCounter(props) {
               color: "#ff5757",
               textTransform: "none",
             }}
+            disabled={busy}
             onClick={handleCreateBookingAndMedicalExam}
           >
-            Xuất hoá đơn
+            Tạo phiếu khám
           </Button>
         </DialogActions>
       </Dialog>
@@ -281,6 +285,7 @@ function ChooseDocterForCounter(props) {
           </span>
         </DialogContent>
         <DialogActions>
+          {visitId && <Button component={Link} to={`/care/visits/${visitId}?tab=vitals`}>Mở hồ sơ khám</Button>}
           <Button
             sx={{
               color: "#ff5757",

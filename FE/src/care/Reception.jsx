@@ -1,7 +1,8 @@
-import React, { useCallback, useState } from 'react';
-import { Autocomplete, Button, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import { useNavigate } from 'react-router-dom';
-import { createPatient, createDoctor, createVisit, listPatients, listDoctors } from './api';
+import React, { useCallback, useRef, useState } from 'react';
+import { Alert, Autocomplete, Button, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Link, useNavigate } from 'react-router-dom';
+import { createPatient, createDoctor, listPatients, todayVN } from './api';
+import { request } from '../workflow/api';
 import { ErrorNotice, FormDialog, PageTitle, Panel, Text, useNotify, useRead, useWrite } from './ui';
 
 function NewPerson({ type, onClose, onSaved }) {
@@ -21,22 +22,25 @@ function NewPerson({ type, onClose, onSaved }) {
 }
 export default function Reception() {
   const loadPatients = useCallback(signal => listPatients(signal), []), patients = useRead(loadPatients);
-  const loadDoctors = useCallback(signal => listDoctors(signal), []), doctors = useRead(loadDoctors);
-  const [patient, setPatient] = useState(null), [doctor, setDoctor] = useState(null), [reason, setReason] = useState(''), [symptoms, setSymptoms] = useState(''), [creating, setCreating] = useState('');
+  const loadSchedules = useCallback(signal => request(`/doctor-schedules?workDate=${todayVN()}&status=ACTIVE`, { signal }), []), schedules = useRead(loadSchedules);
+  const requestId = useRef(null);
+  if (!requestId.current) requestId.current = window.crypto?.randomUUID?.() || `receive_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const [patient, setPatient] = useState(null), [schedule, setSchedule] = useState(null), [reason, setReason] = useState(''), [symptoms, setSymptoms] = useState(''), [creating, setCreating] = useState('');
   const write = useWrite(), notify = useNotify(), navigate = useNavigate();
   const submit = async event => {
     event.preventDefault();
-    const payload = await write.run(() => createVisit({ patientId: patient?._id, doctorId: doctor?._id, reason, symptoms }));
-    if (payload) { notify('Đã tạo lượt khám.'); navigate(`/care/visits/${payload.data._id}`); }
+    const payload = await write.run(() => request('/nurse/bookings', { method: 'POST', body: { patientProfileId: patient?._id, doctorScheduleId: schedule?._id, reason, symptoms, requestId: requestId.current } }));
+    if (payload) { notify('Đã tạo lượt khám.'); navigate(`/care/visits/${payload.data.visit._id}`); }
   };
-  return <Stack spacing={3}><PageTitle title="Tiếp nhận và tạo lượt khám" description="Chọn bệnh nhân, bác sĩ phụ trách và ghi lý do đến khám." />
+  return <Stack spacing={3}><PageTitle title="Tiếp nhận và tạo lượt khám" description="Chọn bệnh nhân và ca khám hôm nay để cấp số thứ tự, tạo phiếu và mở hồ sơ khám." />
     <Panel><Stack component="form" onSubmit={submit} spacing={3}>
-      <ErrorNotice error={patients.error} onRetry={patients.reload} /><ErrorNotice error={doctors.error} onRetry={doctors.reload} /><ErrorNotice error={write.failure?.message} />
-      <Stack direction={{ xs: 'column', sm: 'row' }} gap={2}><Autocomplete options={patient && !(patients.data || []).some(p => p._id === patient._id) ? [patient, ...(patients.data || [])] : patients.data || []} value={patient} getOptionLabel={item => `${item.fullName} · ${item.patientCode} · ${item.phone || ''}`} isOptionEqualToValue={(a, b) => a._id === b._id} onChange={(_, value) => setPatient(value)} disabled={write.busy} renderInput={props => <TextField {...props} label="Bệnh nhân đến khám" required />} sx={{ flex: 1 }} /><Button onClick={() => setCreating('patient')} disabled={write.busy}>Thêm bệnh nhân</Button></Stack>
-      <Stack direction={{ xs: 'column', sm: 'row' }} gap={2}><Autocomplete options={(doctors.data || []).filter(item => item.isActive)} value={doctor} getOptionLabel={item => `${item.fullName} · ${item.specialty} · ${item.doctorCode}`} isOptionEqualToValue={(a, b) => a._id === b._id} onChange={(_, value) => setDoctor(value)} disabled={write.busy} renderInput={props => <TextField {...props} label="Bác sĩ phụ trách" required />} sx={{ flex: 1 }} /><Button onClick={() => setCreating('doctor')} disabled={write.busy}>Thêm bác sĩ</Button></Stack>
+      <ErrorNotice error={patients.error} onRetry={patients.reload} /><ErrorNotice error={schedules.error} onRetry={schedules.reload} /><ErrorNotice error={write.failure?.message} />
+      <Stack direction={{ xs: 'column', sm: 'row' }} gap={2}><Autocomplete options={patient && !(patients.data || []).filter(item => !item.deleted).some(p => p._id === patient._id) ? [patient, ...(patients.data || []).filter(item => !item.deleted)] : (patients.data || []).filter(item => !item.deleted)} value={patient} getOptionLabel={item => `${item.fullName} · ${item.patientCode} · ${item.phone || ''}`} isOptionEqualToValue={(a, b) => a._id === b._id} onChange={(_, value) => setPatient(value)} disabled={write.busy} renderInput={props => <TextField {...props} label="Bệnh nhân đến khám" required />} sx={{ flex: 1 }} /><Button onClick={() => setCreating('patient')} disabled={write.busy}>Thêm bệnh nhân</Button></Stack>
+      <Stack direction={{ xs: 'column', sm: 'row' }} gap={2}><Autocomplete options={(schedules.data?.data || []).filter(item => item.doctorId?.isActive)} value={schedule} getOptionLabel={item => `${item.doctorId.fullName} · ${item.departmentName || item.doctorId.specialty} · ${item.roomName} · ${{ MORNING: 'Sáng', AFTERNOON: 'Chiều', EVENING: 'Tối' }[item.shift] || item.shift}`} isOptionEqualToValue={(a, b) => a._id === b._id} onChange={(_, value) => setSchedule(value)} disabled={write.busy} renderInput={props => <TextField {...props} label="Ca khám và bác sĩ phụ trách" required />} sx={{ flex: 1 }} /><Button component={Link} to="/care/schedules" disabled={write.busy}>Thiết lập ca khám</Button><Button onClick={() => setCreating('doctor')} disabled={write.busy}>Thêm bác sĩ</Button></Stack>
+      {!schedules.loading && !schedules.error && !schedules.data?.data?.length && <Alert severity="info">Chưa có ca khám hoạt động hôm nay. Thêm bác sĩ và thiết lập ca khám trước khi tiếp nhận.</Alert>}
       <Text label="Lý do khám" value={reason} onChange={setReason} required rows={2} maxLength={1000} disabled={write.busy} /><Text label="Triệu chứng do bệnh nhân cung cấp" value={symptoms} onChange={setSymptoms} rows={3} maxLength={5000} disabled={write.busy} />
-      <Typography color="text.secondary" variant="body2">Hồ sơ bệnh nhân được giữ để dùng cho những lần khám sau.</Typography><Button variant="contained" type="submit" disabled={write.busy || !patient || !doctor}>{write.busy ? 'Đang tiếp nhận…' : 'Tạo lượt khám'}</Button>
+      <Typography color="text.secondary" variant="body2">Hồ sơ bệnh nhân được giữ để dùng cho những lần khám sau.</Typography><Button variant="contained" type="submit" disabled={write.busy || !patient || !schedule}>{write.busy ? 'Đang tiếp nhận…' : 'Tạo lượt khám'}</Button>
     </Stack></Panel>
-    {creating && <NewPerson type={creating} onClose={() => setCreating('')} onSaved={value => { if (creating === 'patient') { patients.reload(); setPatient(value); } else { doctors.reload(); setDoctor(value); } }} />}
+    {creating && <NewPerson type={creating} onClose={() => setCreating('')} onSaved={value => { if (creating === 'patient') { patients.reload(); setPatient(value); } else { schedules.reload(); } }} />}
   </Stack>;
 }

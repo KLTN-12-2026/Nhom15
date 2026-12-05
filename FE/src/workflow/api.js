@@ -1,5 +1,6 @@
+import { API_BASE_URL } from '../services/apiConfig';
 // API cua BE Nhom15. Khong su dung endpoint hoac mock-token cua FE cu.
-export const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
+export const API_BASE = API_BASE_URL;
 export const idOf = value => typeof value === 'object' && value !== null ? value._id : value;
 export const validId = value => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
 
@@ -39,7 +40,7 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
   try {
     const response = await fetch(`${API_BASE}${path}`, {
       method, signal: controller.signal,
-      headers: { Accept: 'application/json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Accept: 'application/json', ...(localStorage.getItem('token') ? { Authorization: `Bearer ${localStorage.getItem('token')}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
     const text = await response.text();

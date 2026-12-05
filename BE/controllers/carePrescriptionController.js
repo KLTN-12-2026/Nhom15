@@ -9,13 +9,17 @@ exports.get = C.action(async (req, res) => {
   const visit = await C.Visit.findById(visitId).lean();
   if (!visit) C.fail('Không tìm thấy lượt khám.', 404);
   const data = await Prescription.findById(visitId).lean(); C.sameAssignment(data, visit);
+  if (req.user?.role === 'Pharmacist' && data?.status === 'draft') C.fail('Đơn thuốc chưa được phát hành.',403);
   C.response(res, data);
 });
 exports.list = C.action(async (req, res) => {
-  const paging = C.page(req.query, ['status', 'patientId']), filter = {};
-  if (req.query.status) filter.status = C.choice(req.query.status, ['draft', 'issued', 'dispensed', 'cancelled'], 'Trạng thái đơn');
+  const paging = C.page(req.query, ['status', 'patientId', 'prescriptionId', 'from', 'to']), filter = {};
+  if (req.user?.role === 'Pharmacist') filter.status = { $in: ['issued','dispensed','cancelled'] };
+  if (req.query.status) filter.status = C.choice(req.query.status, req.user?.role === 'Pharmacist' ? ['issued','dispensed','cancelled'] : ['draft','issued','dispensed','cancelled'], 'Trạng thái đơn');
   if (req.query.patientId) filter.patientId = C.id(req.query.patientId, 'Mã bệnh nhân');
-  res.json(await C.list(Prescription, filter, paging, C.people));
+  if (req.query.prescriptionId) filter._id = C.id(req.query.prescriptionId, 'Mã đơn thuốc');
+  if (req.query.from || req.query.to) { const range = require('../services/reportService').range({from:req.query.from,to:req.query.to}); filter.dispensedAt = {$gte:range.start,$lt:range.end}; }
+  res.json(await C.list(Prescription, await require('../utils/clinicalAccess').orderFilter(req.user, filter), paging, C.people));
 });
 exports.save = C.action(async (req, res) => {
   C.keys(req.body, ['lines', 'treatmentPlan', 'expectedVersion', 'correctionReason']);

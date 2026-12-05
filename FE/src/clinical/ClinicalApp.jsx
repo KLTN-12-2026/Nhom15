@@ -126,7 +126,7 @@ function ClinicalVisit() {
 export default function ClinicalApp() {
   return <ThemeProvider theme={theme}><CssBaseline /><Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
     <Box component="header" sx={{ bgcolor: '#fff', borderBottom: '1px solid #dce8ef' }}><Container maxWidth="xl"><Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'center' }} justifyContent="space-between" gap={1.5} py={2.5}>
-      <Box component={Link} to="/clinical" sx={{ color: 'primary.dark', textDecoration: 'none' }}><Typography fontWeight={800}>THE DUCK HOSPITAL</Typography><Typography variant="body2" color="text.secondary">Khám lâm sàng và chẩn đoán</Typography></Box>
+      <Box component={Link} to="/clinical" sx={{ color: 'primary.dark', textDecoration: 'none' }}><Typography fontWeight={800}>Hospital Medical Smart</Typography><Typography variant="body2" color="text.secondary">Khám lâm sàng và chẩn đoán</Typography></Box>
       <Stack direction="row" gap={1}><Button component={Link} to="/care">Khám và điều trị</Button><Button component={Link} to="/labs">Xét nghiệm</Button><Button component={Link} to="/">Trang chủ</Button></Stack>
     </Stack></Container></Box>
     <Container component="main" maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}><Routes>

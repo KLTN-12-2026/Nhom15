@@ -68,7 +68,7 @@ function NavBar(props) {
   const { onDrawerClick } = props;
   const lgUp = useMediaQuery((theme) => theme.breakpoints.up("lg"));
   const accountPopover = usePopover();
-  const { token, setFullName, fullName, setRole, setNurseType } = useAuth();
+  const { token, setFullName, fullName, role, setRole, setNurseType } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -111,7 +111,7 @@ function NavBar(props) {
               <StyledLogo
                 onClick={() => navigate("/")}
                 style={{ cursor: "pointer" }}
-                image="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1701511186/Medical-removebg-preview_v5hwdt.png"
+                image="https://res.cloudinary.com/dp44jz9xp/image/upload/v1795604660/biglogo-removebg.png"
               />
               <IconButton onClick={() => onDrawerClick(true)}>
                 <SvgIcon fontSize="medium">
@@ -139,7 +139,7 @@ function NavBar(props) {
             <StyledLogo
               onClick={() => navigate("/")}
               style={{ cursor: "pointer" }}
-              image="https://res.cloudinary.com/dsmvlvfy5/image/upload/v1701511186/Medical-removebg-preview_v5hwdt.png"
+              image="https://res.cloudinary.com/dp44jz9xp/image/upload/v1795604660/biglogo-removebg.png"
             />
 
             <Toolbar
@@ -156,13 +156,18 @@ function NavBar(props) {
               <CustomMenuItem onClick={() => navigate("introduce")}>
                 Giới thiệu
               </CustomMenuItem>
-              <CustomMenuItem>Quy trình</CustomMenuItem>
-              <CustomMenuItem>Thắc mắc</CustomMenuItem>
+              {token && role && role !== "User" && <CustomMenuItem onClick={() => navigate("/workspace")}>Khu làm việc</CustomMenuItem>}
+              <CustomMenuItem onClick={() => navigate("/process")}>
+                Quy trình
+              </CustomMenuItem>
+              <CustomMenuItem onClick={() => navigate("/faq")}>
+                Thắc mắc
+              </CustomMenuItem>
               <CustomMenuItem onClick={() => navigate("support")}>
                 Liên hệ
               </CustomMenuItem>
             </Toolbar>
-<Box>
+            <Box>
               {!token || !fullName ? (
                 <Stack direction="row" spacing={1.5}>
                   <Button

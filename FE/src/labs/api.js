@@ -14,7 +14,7 @@ function entity(payload, type) {
   const value = payload.data;
   if (!value || !validId(value._id) || !Number.isSafeInteger(value.version) || value.version < 0
     || (type === 'test' && (!value.testCode || !value.testName || !['numeric', 'text'].includes(value.resultType)))
-    || (type === 'order' && (!value.testSnapshot || !['numeric', 'text'].includes(value.testSnapshot.resultType) || !['pending', 'completed', 'cancelled'].includes(value.status))))
+    || (type === 'order' && (!value.testSnapshot || !['numeric', 'text'].includes(value.testSnapshot.resultType) || !['pending', 'in_progress', 'completed', 'cancelled'].includes(value.status))))
     throw new ApiError('Máy chủ trả dữ liệu xét nghiệm chưa đầy đủ. Hãy tải lại để kiểm tra.');
   if (type === 'order' && value.status === 'completed') {
     const result = value.result;
@@ -115,7 +115,7 @@ export async function createLabOrder(visit, test, note) {
   } }), 'order');
 }
 export function buildResult(order, form) {
-  if (!['pending', 'completed'].includes(order.status)) throw new ApiError('Chỉ định đã hủy nên không thể lưu kết quả.');
+  if (!['pending', 'in_progress', 'completed'].includes(order.status)) throw new ApiError('Chỉ định đã hủy nên không thể lưu kết quả.');
   if (!validId(idOf(order.doctorId))) throw new ApiError('Chỉ định chưa có bác sĩ phụ trách hợp lệ.');
   const body = { expectedVersion: order.version, recordedByDoctorId: idOf(order.doctorId), note: text(form.note, 'Ghi chú kết quả', 2000) };
   if (order.testSnapshot.resultType === 'numeric') body.value = number(form.value, 'Giá trị kết quả');

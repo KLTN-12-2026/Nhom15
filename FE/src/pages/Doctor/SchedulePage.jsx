@@ -6,6 +6,7 @@ import {
   WbTwilightOutlined,
 } from "@mui/icons-material";
 import {
+  Alert,
   Box,
   Divider,
   Grid,
@@ -88,6 +89,7 @@ const ScrollView = ({ children, height = "300px" }) => {
 function SchedulePage(props) {
   const theme = useTheme();
   const isFullScreen = useMediaQuery(theme.breakpoints.up("lg"));
+  const [loadError, setLoadError] = React.useState('');
   const [doctorShedules, setDoctorShedules] = React.useState([]);
   const [selectedSchedules, setSelectedSchedules] = React.useState([]);
   const [selectedExamSchedules, setSelectedExamSchedules] = React.useState([]);
@@ -98,7 +100,8 @@ function SchedulePage(props) {
   useEffect(() => {
     const handleGetTimeTable = async () => {
       const response = await getTimeTable();
-      if (response.success) setDoctorShedules(response.data.data);
+      if (response.success) { setDoctorShedules(response.data.data); setLoadError(''); }
+      else setLoadError(response.error || 'Chưa tải được lịch làm việc.');
     };
     handleGetTimeTable();
   }, []);
@@ -130,6 +133,8 @@ function SchedulePage(props) {
   }, [doctorShedules, selectedDate]);
 
   return (
+    <>
+      {loadError && <Alert severity="error" sx={{ m: 2 }}>{loadError}</Alert>}
     <Grid
       container
       sx={{
@@ -391,6 +396,7 @@ function SchedulePage(props) {
         </Stack>
       </Grid>
     </Grid>
+    </>
   );
 }
 

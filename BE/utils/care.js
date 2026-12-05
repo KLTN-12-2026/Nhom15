@@ -69,8 +69,8 @@ const page = (query, filters = []) => {
   if (!Number.isSafeInteger(p) || p < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) fail('Thông tin phân trang chưa hợp lệ.');
   return { page: p, limit };
 };
-const list = async (Model, filter, paging, populate) => {
-  let query = Model.find(filter).sort({ createdAt: -1, _id: -1 }).skip((paging.page - 1) * paging.limit).limit(paging.limit);
+const list = async (Model, filter, paging, populate, sort = { createdAt: -1, _id: -1 }) => {
+  let query = Model.find(filter).sort(sort).skip((paging.page - 1) * paging.limit).limit(paging.limit);
   if (populate) query = populate(query);
   const [data, total] = await Promise.all([query.lean(), Model.countDocuments(filter)]);
   return { data, pagination: { ...paging, total, totalPages: Math.ceil(total / paging.limit) } };
@@ -85,12 +85,13 @@ const lockVisit = async (visitId, session, statuses = ['in_progress'], requireDo
     const exists = await Visit.exists({ _id: visitId }).session(session);
     fail(exists ? 'Trạng thái lượt khám không cho phép thao tác này. Vui lòng xem lại lượt khám.' : 'Không tìm thấy lượt khám.', exists ? 409 : 404);
   }
+  await require('./clinicalAccess').assertVisit(require('./clinicalAccess').context.getStore(), visit, session);
   const doctor = requireDoctor && visit.doctorId ? await Doctor.findById(visit.doctorId).session(session).lean() : null;
   if (requireDoctor && (!doctor || !doctor.isActive)) fail('Lượt khám cần có bác sĩ phụ trách đang hoạt động.', 409);
   if (!await Patient.exists({ _id: visit.patientId }).session(session)) fail('Không tìm thấy hồ sơ bệnh nhân của lượt khám.', 409);
   return visit;
 };
-const people = query => query.populate('patientId', 'patientCode fullName gender dateOfBirth').populate('doctorId', 'doctorCode fullName specialty isActive');
+const people = query => query.populate('patientId', 'patientCode fullName gender dateOfBirth address phone').populate('doctorId', 'doctorCode fullName specialty isActive');
 const recordChange = (previous, reason) => ({ at: new Date(), reason, previous });
 const response = (res, data, message, status = 200) => res.status(status).json({ data, ...(message ? { message } : {}) });
 const handleError = (error, res) => {

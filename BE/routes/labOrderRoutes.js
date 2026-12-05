@@ -1,8 +1,13 @@
 const router = require('express').Router();
+router.use(require('../middleware/session').allow('Doctor','HeadDoctor','LaboratoryTechnician','Nurse','HeadNurse'));
+router.use('/:id',require('../middleware/clinicalReadScope').order(require('../models/LabOrder')));
 const controller = require('../controllers/labOrderController');
+const { allow } = require('../middleware/session');
+router.use((req, res, next) => req.method === 'GET' || req.path.endsWith('/start') ? next() : allow(...(req.path.endsWith('/result') || req.path.endsWith('/results') ? ['LaboratoryTechnician','Doctor','HeadDoctor'] : ['Doctor', 'HeadDoctor']))(req, res, next));
 router.post('/', controller.createLabOrder);
 router.get('/', controller.getLabOrders);
 router.get('/:id', controller.getLabOrder);
 router.patch('/:id/result', controller.updateLabResult);
 router.patch('/:id/cancel', controller.cancelLabOrder);
+router.post('/:id/start',controller.startProcessing);
 module.exports = router;

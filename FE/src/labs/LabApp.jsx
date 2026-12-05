@@ -28,7 +28,7 @@ export default function LabApp() {
         <Container maxWidth="xl"><Stack direction="row" alignItems="center" justifyContent="space-between" gap={2} py={2}>
           <Stack direction="row" alignItems="center" gap={1.5}>
             <Box sx={{ bgcolor: '#e6f5fa', borderRadius: 2, p: 1, display: 'flex', color: 'primary.main' }}><BiotechOutlinedIcon /></Box>
-            <Box><Typography fontWeight={800} color="primary.dark" sx={{ fontSize: { xs: '0.9rem', sm: '1.05rem' } }}>THE DUCK HOSPITAL</Typography><Typography variant="body2" color="text.secondary">Xét nghiệm</Typography></Box>
+            <Box><Typography fontWeight={800} color="primary.dark" sx={{ fontSize: { xs: '0.9rem', sm: '1.05rem' } }}>Hospital Medical Smart</Typography><Typography variant="body2" color="text.secondary">Xét nghiệm</Typography></Box>
           </Stack>
           <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="flex-end">
             <Button component={Link} to="/care">Khám và điều trị</Button>

@@ -9,6 +9,7 @@ const userSchema = new mongoose.Schema(
     },
     phoneNumber: {
       type: String,
+      required: [true, "Vui lòng nhập số điện thoại"],
       unique: true,
       sparse: true,
       trim: true,
@@ -24,6 +25,14 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    isFirstLogin: {
+      type: Boolean,
+      default: true, // Mặc định true để bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên
+    },
+    isLocked: {
+      type: Boolean,
+      default: false, // false: Hoạt động | true: Đã bị khóa
+    },
     role: {
       type: String,
       enum: [
@@ -34,6 +43,7 @@ const userSchema = new mongoose.Schema(
         "HeadNurse",
         "LaboratoryTechnician",
         "Cashier",
+        "Pharmacist",
         "SupportAgent",
         "Admin",
       ],
@@ -44,12 +54,20 @@ const userSchema = new mongoose.Schema(
       enum: ["CLINICAL_NURSE", "INPATIENT_NURSE", "Nurse", "HeadNurse", null],
       default: null,
     },
+    tokenVersion: { type: Number, default: 0, min: 0 },
+    emailVerifiedAt: Date,
+    lastLoginAt: Date,
     avatar: {
       type: String,
       default: null,
     },
+    initialBooking: {
+      service: String,
+      appointmentDate: String,
+      symptoms: String,
+    },
   },
-  { timestamps: true }
+  { timestamps: true, optimisticConcurrency: true }
 );
 
 module.exports = mongoose.model("User", userSchema);

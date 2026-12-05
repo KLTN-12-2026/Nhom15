@@ -1,3 +1,5 @@
+const B = require('../utils/billing');
+const { Invoice } = require('../models/BillingModels');
 const C = require('../utils/care');
 const { ImagingService, ImagingOrder } = require('../models/CareModels');
 const serviceFields = ['code', 'name', 'modality', 'bodyPart', 'price', 'notes', 'isActive'];
@@ -29,7 +31,7 @@ exports.orders = C.action(async (req, res) => {
   const paging = C.page(req.query, ['visitId', 'patientId', 'status']), filter = {};
   for (const key of ['visitId', 'patientId']) if (req.query[key]) filter[key] = C.id(req.query[key]);
   if (req.query.status) filter.status = C.choice(req.query.status, ['pending', 'completed', 'cancelled'], 'Trạng thái chỉ định');
-  res.json(await C.list(ImagingOrder, filter, paging, C.people));
+  res.json(await C.list(ImagingOrder, await require('../utils/clinicalAccess').orderFilter(req.user, filter), paging, C.people));
 });
 exports.getOrder = C.action(async (req, res) => {
   const data = await C.people(ImagingOrder.findById(C.id(req.params.id))).populate('visitId', 'status').lean();
@@ -76,7 +78,17 @@ exports.result = C.action(async (req, res) => {
 exports.cancel = C.action(async (req, res) => {
   C.keys(req.body, ['expectedVersion', 'reason']); const expected = C.version(req.body.expectedVersion), orderId = C.id(req.params.id);
   const reason = C.text(req.body.reason, 'Lý do hủy chỉ định', 1000, true);
-  const data = await ImagingOrder.findOneAndUpdate({ _id: orderId, version: expected, status: 'pending' }, { $set: { status: 'cancelled', cancelReason: reason }, $inc: { version: 1 } }, { returnDocument: 'after', runValidators: true }).lean();
-  if (!data) C.fail('Chỉ định đã có kết quả, đã hủy hoặc vừa được cập nhật. Vui lòng xem bản mới.', 409);
+  const reference = await ImagingOrder.findById(orderId).lean();
+  if (!reference) C.fail('Không tìm thấy chỉ định chẩn đoán hình ảnh.', 404);
+  const data = await C.tx([ImagingOrder, Invoice], async session => {
+    const visit = await C.lockVisit(reference.visitId, session, ['waiting', 'in_progress', 'completed'], false);
+    await B.noInvoice(visit._id, session);
+    const previous = await ImagingOrder.findById(orderId).session(session).lean();
+    if (!previous || previous.version !== expected || previous.status !== 'pending') C.fail('Chỉ định đã có kết quả, đã hủy hoặc vừa được cập nhật. Vui lòng xem bản mới.', 409);
+    C.sameAssignment(previous, visit);
+    return ImagingOrder.findOneAndUpdate({ _id: orderId, version: expected, status: 'pending' }, {
+      $set: { status: 'cancelled', cancelReason: reason }, $inc: { version: 1 }
+    }, { session, returnDocument: 'after', runValidators: true }).lean();
+  });
   C.response(res, data, 'Đã hủy chỉ định chẩn đoán hình ảnh.');
 });

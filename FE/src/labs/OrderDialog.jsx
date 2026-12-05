@@ -1,3 +1,5 @@
+import { useAuth } from '../auth/AuthProvider';
+import { request } from '../workflow/api';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -8,6 +10,7 @@ const formOf = order => ({ value: order.result?.value ?? '', textValue: order.re
 const withPeople = (next, previous) => ({ ...next, patientId: previous.patientId, doctorId: previous.doctorId });
 
 export default function OrderDialog({ id, onClose, onSaved }) {
+  const {role}=useAuth(); const canEnter=['Admin','Doctor','HeadDoctor','LaboratoryTechnician'].includes(role), canCancel=['Admin','Doctor','HeadDoctor'].includes(role);
   const load = useCallback(signal => getLabOrder(id, signal), [id]);
   const resource = useRead(load);
   const [order, setOrder] = useState(null), [form, setForm] = useState({}), [editing, setEditing] = useState(false);
@@ -16,13 +19,13 @@ export default function OrderDialog({ id, onClose, onSaved }) {
   useEffect(() => {
     if (resource.data) {
       const next = resource.data.data;
-      setOrder(next); setForm(formOf(next)); setEditing(next.status === 'pending'); setCancelling(false); setReason('');
+      setOrder(next); setForm(formOf(next)); setEditing(['pending','in_progress'].includes(next.status) && canEnter); setCancelling(false); setReason('');
     }
-  }, [resource.data]);
+  }, [resource.data, canEnter]);
   const visitId = idOf(order?.visitId);
   const loadVisit = useCallback(signal => visitId ? getVisit(visitId, signal) : Promise.resolve({ data: null }), [visitId]);
   const visit = useRead(loadVisit);
-  const writable = Boolean(visit.data?.data && visit.data.data.status !== 'cancelled' && order?.status !== 'cancelled');
+  const writable = canEnter && Boolean(visit.data?.data && visit.data.data.status !== 'cancelled' && order?.status !== 'cancelled');
   const change = key => event => setForm(previous => ({ ...previous, [key]: event.target.value }));
   const close = () => { if (!write.lock.current) onClose(); };
   const reload = () => { write.clear(); resource.reload(); visit.reload(); };
@@ -97,8 +100,9 @@ export default function OrderDialog({ id, onClose, onSaved }) {
       <DialogActions sx={{ px: 3, py: 2, flexWrap: 'wrap', gap: 1 }}>
         <Button onClick={close} disabled={write.busy}>Đóng</Button>
         {order && !resource.loading && !resource.error && <>
-          {order.status === 'pending' && !cancelling && <Button color="error" onClick={() => setCancelling(true)} disabled={write.busy}>Hủy chỉ định</Button>}
-          {order.status === 'completed' && !editing && <Button variant="outlined" disabled={write.busy || !writable} onClick={() => { setForm(formOf(order)); write.clear(); setEditing(true); }}>Chỉnh sửa kết quả</Button>}
+          {order.status==='pending' && <Button variant="outlined" disabled={write.busy} onClick={async()=>{const result=await write.run(()=>request(`/lab-orders/${order._id}/start`,{method:'POST',body:{expectedVersion:order.version}}));if(result){resource.reload();onSaved();}}}>Ghi nhận đang thực hiện</Button>}
+          {['pending','in_progress'].includes(order.status) && canCancel && !cancelling && <Button color="error" onClick={() => setCancelling(true)} disabled={write.busy}>Hủy chỉ định</Button>}
+          {order.status === 'completed' && canEnter && !editing && <Button variant="outlined" disabled={write.busy || !writable} onClick={() => { setForm(formOf(order)); write.clear(); setEditing(true); }}>Chỉnh sửa kết quả</Button>}
           {editing && order.status !== 'cancelled' && !cancelling && <Button type="submit" variant="contained" disabled={write.busy || !writable}>{write.busy ? 'Đang lưu…' : order.status === 'completed' ? 'Lưu chỉnh sửa' : 'Lưu kết quả'}</Button>}
         </>}
       </DialogActions>

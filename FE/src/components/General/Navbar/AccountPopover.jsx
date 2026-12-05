@@ -1,4 +1,4 @@
-import { Avatar, Divider, Popover, Stack, Typography } from "@mui/material";
+import { Button, Avatar, Divider, Popover, Stack, Typography } from "@mui/material";
 import PropTypes from "prop-types";
 import { useMemo } from "react";
 import { useAuth } from "../../../auth/AuthProvider";
@@ -74,6 +74,7 @@ function AccountPopover(props) {
           </Stack>
         </Stack>
         <Divider />
+        <Button href="/workspace" onClick={onClose}>Khu làm việc</Button><Button href="/notifications" onClick={onClose}>Thông báo</Button><Button href="/account/security" onClick={onClose}>Mật khẩu và email</Button>{role === "User" && <Button href="/my-invoices" onClick={onClose}>Hóa đơn và thanh toán</Button>}
         {MenuList}
       </Stack>
     </Popover>

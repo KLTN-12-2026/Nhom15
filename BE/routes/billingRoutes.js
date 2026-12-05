@@ -1,0 +1,12 @@
+const router = require('express').Router();
+const { allow } = require('../middleware/session');
+const billing = require('../controllers/billingController');
+router.get('/visits', billing.visits);
+router.get('/visits/:visitId', billing.context);
+router.post('/visits/:visitId/estimate', billing.quote);
+router.post('/visits/:visitId/invoices', allow('Cashier'), billing.create);
+router.get('/invoices', billing.list);
+router.get('/invoices/:id', billing.get);
+router.post('/invoices/:id/cancel', allow('Cashier'), billing.cancel);
+router.post('/invoices/:id/payments', allow('Cashier'), billing.pay);
+module.exports = router;

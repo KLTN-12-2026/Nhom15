@@ -1,9 +1,10 @@
+import AiDiagnosisPanel from '../ai/AiDiagnosisPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Stack, TextField, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { getClinicalRecord, LIMITS, saveClinicalRecord } from './api';
 
-const formOf = record => ({ clinicalNotes: record?.clinicalNotes || '', diagnosis: record?.diagnosis || '', correctionReason: '' });
+const formOf = record => ({ preliminaryDiagnosis: record?.preliminaryDiagnosis || '', clinicalNotes: record?.clinicalNotes || '', diagnosis: record?.diagnosis || '', correctionReason: '' });
 const date = value => new Date(value).toLocaleString('vi-VN');
 
 export default function ClinicalRecordPanel({ visit, disabled = false, onStateChange, onSaved, onVisitLoaded }) {
@@ -12,7 +13,7 @@ export default function ClinicalRecordPanel({ visit, disabled = false, onStateCh
   const [error, setError] = useState(null), [busy, setBusy] = useState(false), [success, setSuccess] = useState(''), [confirmReload, setConfirmReload] = useState(false);
   const lock = useRef(false);
   const initial = formOf(record);
-  const dirty = loaded && (form.clinicalNotes !== initial.clinicalNotes || form.diagnosis !== initial.diagnosis || Boolean(form.correctionReason));
+  const dirty = loaded && (form.preliminaryDiagnosis !== initial.preliminaryDiagnosis || form.clinicalNotes !== initial.clinicalNotes || form.diagnosis !== initial.diagnosis || Boolean(form.correctionReason));
   const editable = loaded && !loading && !disabled && visit.status === 'in_progress' && serverVisit?.status === 'in_progress'
     && Boolean(serverVisit.doctorId) && serverVisit.doctorId?.isActive !== false;
 
@@ -56,6 +57,7 @@ export default function ClinicalRecordPanel({ visit, disabled = false, onStateCh
       <Box><Typography component="h2" variant="h6" id="clinical-record-title">Khám lâm sàng và chẩn đoán</Typography><Typography variant="body2" color="text.secondary">Ghi nhận nội dung bác sĩ khám và kết luận cho lượt khám này.</Typography></Box>
       <Button onClick={reload} disabled={busy || loading || disabled}>Xem bản mới</Button>
     </Stack>
+    <AiDiagnosisPanel visit={visit} disabled={disabled || busy || loading} />
     {loading && <Stack direction="row" gap={1.5} alignItems="center" py={3}><CircularProgress size={24} aria-label="Đang tải thông tin khám" /><Typography>Đang tải thông tin khám…</Typography></Stack>}
     {error && <Alert severity="error" sx={{ mb: 2 }} action={!loaded ? <Button color="inherit" onClick={reload} disabled={busy || loading}>Thử lại</Button> : undefined}>{error.message}</Alert>}
     {error?.status === 409 && <Alert severity="warning" sx={{ mb: 2 }}>Thông tin hoặc trạng thái lượt khám đã thay đổi. Nội dung đang nhập vẫn được giữ. Chọn “Xem bản mới” để kiểm tra trước khi tiếp tục.</Alert>}
@@ -68,7 +70,8 @@ export default function ClinicalRecordPanel({ visit, disabled = false, onStateCh
       {(record || editable) && <Box component="form" onSubmit={save}>
         <Stack spacing={2.5}>
           <TextField label="Ghi chú khám lâm sàng" required multiline minRows={4} fullWidth value={form.clinicalNotes} onChange={change('clinicalNotes')} disabled={busy || !editable} inputProps={{ maxLength: LIMITS.clinicalNotes }} helperText="Tình trạng người bệnh, kết quả thăm khám và nhận xét của bác sĩ. Tối đa 10.000 ký tự." />
-          <TextField label="Kết luận chẩn đoán" required multiline minRows={3} fullWidth value={form.diagnosis} onChange={change('diagnosis')} disabled={busy || !editable} inputProps={{ maxLength: LIMITS.diagnosis }} helperText="Kết luận do bác sĩ nhập cho lượt khám. Tối đa 2.000 ký tự." />
+          <TextField label="Chẩn đoán sơ bộ" multiline minRows={2} fullWidth value={form.preliminaryDiagnosis} onChange={change('preliminaryDiagnosis')} disabled={busy || !editable} inputProps={{ maxLength: 2000 }} helperText="Có thể lưu sơ bộ trước khi có kết quả xét nghiệm. Kết luận chẩn đoán cần có trước khi hoàn thành lượt khám." />
+          <TextField label="Kết luận chẩn đoán" multiline minRows={3} fullWidth value={form.diagnosis} onChange={change('diagnosis')} disabled={busy || !editable} inputProps={{ maxLength: LIMITS.diagnosis }} helperText="Kết luận do bác sĩ nhập cho lượt khám. Tối đa 2.000 ký tự." />
           {record && editable && <TextField label="Lý do chỉnh sửa" required multiline minRows={2} fullWidth value={form.correctionReason} onChange={change('correctionReason')} disabled={busy} inputProps={{ maxLength: LIMITS.correctionReason }} helperText="Nhập khi thay đổi nội dung đã lưu. Bản cũ được giữ trong lịch sử." />}
           <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} alignItems={{ sm: 'center' }} justifyContent="space-between">
             <Typography variant="body2" color="text.secondary">{record ? `Đã ghi nhận lúc ${date(record.recordedAt)}` : 'Chưa lưu thông tin khám'}{dirty ? ' · Có nội dung chưa lưu' : ''}</Typography>
@@ -81,7 +84,7 @@ export default function ClinicalRecordPanel({ visit, disabled = false, onStateCh
         <AccordionDetails><Stack spacing={2}>{[...record.history].reverse().map(entry => <Box key={entry.version} sx={{ p: 2, bgcolor: '#f5f8fb', borderRadius: 2 }}>
           <Typography variant="body2" color="text.secondary" mb={1}>Thay đổi lúc {date(entry.changedAt)} · Bác sĩ: {serverVisit.doctorId?.fullName || 'Chưa có thông tin'}</Typography>
           <Typography fontWeight={650}>Ghi chú trước khi sửa</Typography><Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', mb: 1.5 }}>{entry.clinicalNotes}</Typography>
-          <Typography fontWeight={650}>Chẩn đoán trước khi sửa</Typography><Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', mb: 1.5 }}>{entry.diagnosis}</Typography>
+          <Typography>Chẩn đoán sơ bộ trước khi sửa: {entry.preliminaryDiagnosis || '—'}</Typography><Typography fontWeight={650}>Chẩn đoán trước khi sửa</Typography><Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', mb: 1.5 }}>{entry.diagnosis}</Typography>
           <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><strong>Lý do chỉnh sửa:</strong> {entry.correctionReason}</Typography>
         </Box>)}</Stack></AccordionDetails>
       </Accordion></>}

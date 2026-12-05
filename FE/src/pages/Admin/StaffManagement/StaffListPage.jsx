@@ -306,8 +306,8 @@ function StaffListPage(props) {
     }
 
     if (
-      !staff.email?.trim().endsWith("@theduckhospital.onmicrosoft.com") ||
-      staff.email?.trim().startsWith("@theduckhospital.onmicrosoft.com")
+      !staff.email?.trim().endsWith("@HospitalMedicalSmart.onmicrosoft.com") ||
+      staff.email?.trim().startsWith("@HospitalMedicalSmart.onmicrosoft.com")
     ) {
       enqueueSnackbar("Địa chỉ email không hợp lệ", { variant: "error" });
       setIsLoading(false);
@@ -761,20 +761,20 @@ function StaffListPage(props) {
               (staff.email?.trim() === "" ||
                 !staff.email
                   ?.trim()
-                  .endsWith("@theduckhospital.onmicrosoft.com") ||
+                  .endsWith("@HospitalMedicalSmart.onmicrosoft.com") ||
                 staff.email
                   ?.trim()
-                  .startsWith("@theduckhospital.onmicrosoft.com")) &&
+                  .startsWith("@HospitalMedicalSmart.onmicrosoft.com")) &&
               addButtonClicked
             }
             helperText={
               (staff.email?.trim() === "" ||
                 !staff.email
                   ?.trim()
-                  .endsWith("@theduckhospital.onmicrosoft.com") ||
+                  .endsWith("@HospitalMedicalSmart.onmicrosoft.com") ||
                 staff.email
                   ?.trim()
-                  .startsWith("@theduckhospital.onmicrosoft.com")) &&
+                  .startsWith("@HospitalMedicalSmart.onmicrosoft.com")) &&
               addButtonClicked &&
               "Email không hợp lệ"
             }

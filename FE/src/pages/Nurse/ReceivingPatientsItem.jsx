@@ -17,7 +17,8 @@ import {
 } from "@mui/material";
 import dayjs from "dayjs";
 import { enqueueSnackbar } from "notistack";
-import React, { useContext } from "react";
+import React, { useContext, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { NurseContext } from "../../auth/NurseProvider";
 import CustomLi from "../../components/Customer/BookingItemPage/CustomLi";
 import { searchPatient } from "../../services/nurse/BookingServices";
@@ -46,6 +47,8 @@ const CustomTextField = styled(TextField)(({ theme }) => ({
 
 function ReceivingPatientsItem(props) {
   const { booking, onReload } = props;
+  const navigate = useNavigate();
+  const accepting = useRef(false);
   const [open, setOpen] = React.useState(false);
   const [patient, setPatient] = React.useState(null);
   const [isLoading, setIsLoading] = React.useState(false);
@@ -56,55 +59,22 @@ function ReceivingPatientsItem(props) {
   const handlePopupClose = () => {
     setOpen(false);
   };
-  const handleAcceptPatient = async () => {
-    const response = await accepctPatientBooking(booking.bookingCode, roomId);
-    if (response.success) {
-      enqueueSnackbar("Tiếp nhận bệnh nhân thành công", { variant: "success" });
-      setOpen(false);
-      onReload();
-    } else {
-      let message = "Đã có lỗi xảy ra";
-      if (response.statusCode === 404) {
-        message = "Không tìm thấy thông tin đặt trước";
-      } else if (response.statusCode === 410) {
-        message = "Phòng khám không hợp lệ";
-      } else if (response.statusCode === 409) {
-        message = "Ngày đặt khám không hợp lệ";
-      } else if (response.statusCode === 411) {
-        message = "Mã bệnh nhân không hợp lệ";
-      }
-      enqueueSnackbar(message, { variant: "error" });
-    }
+  const accept = async withIdentity => {
+    if (accepting.current) return;
+    if (withIdentity && !identityNumber.trim()) { enqueueSnackbar('Vui lòng nhập số CCCD/CMND', { variant: 'error' }); return; }
+    accepting.current = true;
+    setIsLoading(true);
+    try {
+      const response = withIdentity ? await accepcNonPatientBooking(booking.bookingCode, identityNumber, roomId) : await accepctPatientBooking(booking.bookingCode, roomId);
+      const visitId = response.data?.data?.visit?._id;
+      if (!response.success || !visitId) { enqueueSnackbar(response.error || 'Chưa nhận được xác nhận tiếp nhận. Vui lòng tra cứu lại phiếu.', { variant: 'error' }); return; }
+      enqueueSnackbar('Đã tiếp nhận và mở hồ sơ khám', { variant: 'success' });
+      setOpen(false); onReload();
+      navigate(`/care/visits/${visitId}?tab=vitals`);
+    } finally { accepting.current = false; setIsLoading(false); }
   };
-
-  const handleAcceptNonPatient = async () => {
-    if (identityNumber.trim().length === 0) {
-      enqueueSnackbar("Vui lòng nhập số CCCD/CMND", { variant: "error" });
-      return;
-    }
-    const response = await accepcNonPatientBooking(
-      booking.bookingCode,
-      identityNumber,
-      roomId
-    );
-    if (response.success) {
-      onReload();
-      enqueueSnackbar("Tiếp nhận bệnh nhân thành công", { variant: "success" });
-      setOpen(false);
-    } else {
-      let message = "Đã có lỗi xảy ra";
-      if (response.statusCode === 404) {
-        message = "Không tìm thấy thông tin đặt trước";
-      } else if (response.statusCode === 410) {
-        message = "Phòng khám không hợp lệ";
-      } else if (response.statusCode === 409) {
-        message = "Ngày đặt khám không hợp lệ";
-      } else if (response.statusCode === 411) {
-        message = "Mã bệnh nhân không hợp lệ";
-      }
-      enqueueSnackbar(message, { variant: "error" });
-    }
-  };
+  const handleAcceptPatient = () => accept(false);
+  const handleAcceptNonPatient = () => accept(true);
   const handleSearchPatientCode = async () => {
     if (identityNumber.trim().length === 0) return;
 

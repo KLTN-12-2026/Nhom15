@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const doctorSchema = new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', unique: true, sparse: true },
     doctorCode: {
         type: String,
         required: [true, 'Vui lòng nhập mã bác sĩ.'],
@@ -42,7 +43,7 @@ const doctorSchema = new mongoose.Schema({
         default: true
     }
 }, {
-    timestamps: true
+    timestamps: true, optimisticConcurrency: true
 });
 
 module.exports = mongoose.model('Doctor', doctorSchema);

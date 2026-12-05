@@ -174,7 +174,7 @@ function BookingItemPage(props) {
                     kể từ ngày khám.
                   </Typography>
                   <Typography fontStyle={"italic"}>
-                    TheDuckHospital xin chân thành cảm ơn.
+                    HospitalMedicalSmart xin chân thành cảm ơn.
                   </Typography>
                 </Grid>
                 <Grid item xs={12} md={2}>

@@ -3,6 +3,7 @@ import styled from "@emotion/styled";
 import { Search } from "@mui/icons-material";
 import {
   Box,
+  Button,
   CardMedia,
   Grid,
   InputAdornment,
@@ -12,7 +13,7 @@ import {
   Typography,
   useMediaQuery,
 } from "@mui/material";
-import React, { useContext, useEffect } from "react";
+import React, { useContext } from "react";
 import SearchNotFound from "../../components/Nurse/SearchNotFound";
 import ReceivingPatientsItem from "./ReceivingPatientsItem";
 import { NurseContext } from "../../auth/NurseProvider";
@@ -28,33 +29,16 @@ function ReceivingPatients(props) {
   const [booking, setBooking] = React.useState(null);
   const { roomId } = useContext(NurseContext);
   const [isLoading, setIsLoading] = React.useState(false);
-  useEffect(() => {
-    const handleSearchBooking = async () => {
-      if (searchString.trim().length !== 12) {
-        setBooking(null);
-        return;
-      }
+  const handleSearchBooking = async () => {
+    if (!searchString.trim() || isLoading) return;
+    setIsLoading(true);
+    try {
+      const response = await searchBooking(searchString.trim(), roomId);
+      if (response.success) setBooking(response.data.data);
+      else { setBooking(null); enqueueSnackbar(response.error || 'Không tìm thấy phiếu đặt khám.', { variant: 'error' }); }
+    } finally { setIsLoading(false); }
+  };
 
-      setIsLoading(true);
-      const response = await searchBooking(searchString, roomId);
-      if (response.success) {
-        setBooking(response.data.data);
-      } else {
-        setBooking(null);
-        let message = "Đã có lỗi xảy ra";
-        if (response.statusCode === 404) {
-          message = "Không tìm thấy thông tin đặt trước";
-        } else if (response.statusCode === 410) {
-          message = "Phòng khám không hợp lệ";
-        } else if (response.statusCode === 409) {
-          message = "Ngày đặt khám không hợp lệ";
-        }
-        enqueueSnackbar(message, { variant: "error" });
-      }
-      setIsLoading(false);
-    };
-    handleSearchBooking();
-  }, [searchString, roomId]);
 
   return (
     <Grid
@@ -92,7 +76,9 @@ function ReceivingPatients(props) {
             autoComplete="off"
             autoFocus
             onChange={(e) => setSearchString(e.target.value)}
+            onKeyDown={event => { if (event.key === "Enter") handleSearchBooking(); }}
             InputProps={{
+              endAdornment: <Button onClick={handleSearchBooking} disabled={isLoading}>Tìm phiếu</Button>,
               startAdornment: (
                 <InputAdornment position="start">
                   <Search />
