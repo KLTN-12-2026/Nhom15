@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Autocomplete, Button, Checkbox, FormControlLabel, MenuItem, Pagination, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
+import * as XLSX from 'xlsx';
+import { Alert, Autocomplete, Box, Button, Checkbox, FormControlLabel, MenuItem, Pagination, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { all, get, send, number, query, todayVN } from './api';
 import { DataTable, ErrorNotice, FormDialog, Loading, PageTitle, Panel, Text, date, money, useNotify, useRead, useWrite } from './ui';
 
@@ -31,6 +32,145 @@ function Receive({ onClose, onSaved }) {
     <Text label="Lý do nhập kho" value={form.reason} onChange={set('reason')} required rows={2} maxLength={1000} disabled={write.busy} />
   </FormDialog>;
 }
+
+function parseExcelDate(val) {
+  if (typeof val === 'number') {
+    const parsed = XLSX.SSF.parse_date_code(val);
+    if (parsed) {
+      return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+    }
+  }
+  return String(val ?? '').trim();
+}
+
+function BulkReceive({ medicines, onClose, onSaved }) {
+  const [items, setItems] = useState([]);
+  const [fileName, setFileName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState([]);
+  const notify = useNotify();
+
+  const downloadTemplate = () => {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['Mã thuốc', 'Số lô', 'Hạn sử dụng', 'Số lượng nhập', 'Giá nhập mỗi đơn vị', 'Lý do nhập kho'],
+      ['PARA500', 'LO202601', '2028-12-31', 500, 1000, 'Nhập kho đầu kỳ']
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'NhapKho');
+    XLSX.writeFile(wb, 'Mau_Nhap_Kho_Thuoc.xlsx');
+  };
+
+  const handleFile = event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setFileName(file.name);
+    setErrors([]);
+
+    const reader = new FileReader();
+    reader.onload = e => {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+
+      const parsed = raw
+        .map((r, i) => ({
+          row: i + 2,
+          code: String(r['Mã thuốc'] ?? '').trim().toUpperCase(),
+          batchCode: String(r['Số lô'] ?? '').trim().toUpperCase(),
+          expiryDate: parseExcelDate(r['Hạn sử dụng']),
+          quantity: Math.trunc(Number(r['Số lượng nhập'] ?? 0)),
+          unitCost: Math.trunc(Number(r['Giá nhập mỗi đơn vị'] ?? 0)),
+          reason: String(r['Lý do nhập kho'] ?? '').trim() || 'Nhập kho theo lô từ Excel'
+        }))
+        .filter(item => item.code || item.batchCode);
+
+      setItems(parsed);
+    };
+    reader.readAsArrayBuffer(file);
+    event.target.value = '';
+  };
+
+  const submit = async event => {
+    event.preventDefault();
+    if (!items.length) return;
+    setBusy(true);
+    setErrors([]);
+
+    const medByCode = new Map((medicines || []).map(m => [m.code.toUpperCase(), m]));
+    let ok = 0;
+    const failList = [];
+
+    for (const item of items) {
+      const med = medByCode.get(item.code);
+      if (!med) {
+        failList.push(`Dòng ${item.row} (${item.code || 'trống mã'}): Không tìm thấy mã thuốc trong danh mục`);
+        continue;
+      }
+      if (!med.isActive) {
+        failList.push(`Dòng ${item.row} (${item.code}): Thuốc đã ngừng sử dụng, không thể nhập kho`);
+        continue;
+      }
+      if (!item.batchCode || !/^\d{4}-\d{2}-\d{2}$/.test(item.expiryDate) || item.quantity < 1 || item.unitCost < 0) {
+        failList.push(`Dòng ${item.row} (${item.code}): Thiếu số lô, sai định dạng ngày (YYYY-MM-DD) hoặc số lượng/giá không hợp lệ`);
+        continue;
+      }
+
+      try {
+        const existingBatches = await all(`/batches?medicineId=${med._id}`);
+        const matchedBatch = existingBatches.find(b => b.batchCode === item.batchCode);
+
+        await send('/stock/receive', 'POST', {
+          medicineId: med._id,
+          batchCode: item.batchCode,
+          expiryDate: item.expiryDate,
+          quantity: item.quantity,
+          unitCost: item.unitCost,
+          expectedVersion: matchedBatch ? matchedBatch.version : null,
+          reason: item.reason
+        });
+        ok++;
+      } catch (err) {
+        failList.push(`Dòng ${item.row} (${item.code} - Lô ${item.batchCode}): ${err?.message || 'Lỗi nhập kho'}`);
+      }
+    }
+
+    setBusy(false);
+    if (ok > 0) onSaved();
+
+    if (!failList.length) {
+      notify(`Đã nhập kho thành công ${ok} lô thuốc.`);
+      onClose();
+    } else {
+      notify(`Nhập kho thành công ${ok}/${items.length} lô thuốc.`);
+      setErrors(failList);
+    }
+  };
+
+  return (
+    <FormDialog title="Nhập kho theo lô (Excel)" onClose={onClose} onSubmit={submit} busy={busy}>
+      <Stack spacing={2}>
+        <Stack direction="row" justifyContent="space-between" alignItems="center">
+          <Typography variant="body2" color="text.secondary">Tải file mẫu để nhập đúng tên cột:</Typography>
+          <Button size="small" variant="outlined" onClick={downloadTemplate} disabled={busy}>Tải file mẫu (.xlsx)</Button>
+        </Stack>
+
+        <Button variant="contained" component="label" disabled={busy}>
+          {fileName ? `Đã chọn: ${fileName} (${items.length} dòng)` : 'Chọn file Excel (.xlsx, .xls)'}
+          <input type="file" hidden accept=".xlsx,.xls,.csv" onChange={handleFile} />
+        </Button>
+
+        {errors.length > 0 && (
+          <Alert severity="error">
+            <Typography variant="body2" fontWeight={600}>Các dòng bị lỗi không thể nhập kho:</Typography>
+            <Box component="ul" sx={{ m: 0, pl: 2, maxHeight: 160, overflowY: 'auto' }}>
+              {errors.map((e, idx) => <li key={idx}><Typography variant="caption">{e}</Typography></li>)}
+            </Box>
+          </Alert>
+        )}
+      </Stack>
+    </FormDialog>
+  );
+}
+
 function BatchEditor({ batch, mode, onClose, onSaved }) {
   const [form, setForm] = useState({ quantity: batch.quantity, expiryDate: batch.expiryDate, isActive: batch.isActive, reason: '' });
   const write = useWrite(), notify = useNotify(), set = key => value => setForm(previous => ({ ...previous, [key]: value }));
@@ -48,13 +188,19 @@ function BatchEditor({ batch, mode, onClose, onSaved }) {
     <Text label="Lý do thay đổi" value={form.reason} onChange={set('reason')} required rows={2} maxLength={1000} disabled={write.busy} />
   </FormDialog>;
 }
+
 const movementNames = { receive: 'Nhập kho', adjust: 'Kiểm kê', dispense: 'Cấp thuốc', batch_update: 'Cập nhật lô' };
+
 export default function Stock() {
   const [tab, setTab] = useState('batches'), [medicine, setMedicine] = useState(null), [expired, setExpired] = useState(''), [page, setPage] = useState(1), [dialog, setDialog] = useState(null);
   const loadMedicines = useCallback(signal => all('/medicines', signal), []), medicines = useRead(loadMedicines);
   const load = useCallback(signal => get(`${tab === 'batches' ? '/batches' : '/stock/movements'}?${query({ page, limit: 20, medicineId: medicine?._id, ...(tab === 'batches' ? { expired } : {}) })}`, signal), [tab, medicine, expired, page]), resource = useRead(load);
   return <Stack spacing={3}>
-    <PageTitle title="Kho thuốc và hạn dùng" description="Theo dõi lô thuốc, số lượng, hạn sử dụng và các lần nhập, điều chỉnh, cấp thuốc." action={<Button variant="contained" onClick={() => setDialog({ mode: 'receive' })}>Nhập kho</Button>} />
+    <PageTitle
+      title="Kho thuốc và hạn dùng"
+      description="Theo dõi lô thuốc, số lượng, hạn sử dụng và các lần nhập, điều chỉnh, cấp thuốc."
+      action={<Stack direction="row" gap={1.5}><Button variant="outlined" onClick={() => setDialog({ mode: 'bulk-receive' })}>Nhập theo lô (Excel)</Button><Button variant="contained" onClick={() => setDialog({ mode: 'receive' })}>Nhập kho</Button></Stack>}
+    />
     <Button component={Link} to="/stock-alerts" variant="outlined">Xem cảnh báo tồn kho và hạn dùng</Button>
     <Panel><Tabs value={tab} onChange={(_, value) => { setTab(value); setPage(1); }} sx={{ mb: 3 }}><Tab label="Lô và tồn kho" value="batches" /><Tab label="Biến động kho" value="movements" /></Tabs>
       <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} mb={3}><Autocomplete options={medicines.data || []} value={medicine} getOptionLabel={item => `${item.name} · ${item.code}`} isOptionEqualToValue={(a, b) => a._id === b._id} onChange={(_, value) => { setMedicine(value); setPage(1); }} renderInput={props => <TextField {...props} label="Lọc theo thuốc" />} sx={{ minWidth: 260, flex: 1 }} />
@@ -77,6 +223,7 @@ export default function Stock() {
       <Alert severity="info" sx={{ mt: 3 }}>Lô hết hạn hoặc ngừng sử dụng được giữ trong sổ kho và không dùng để cấp thuốc.</Alert>
     </Panel>
     {dialog?.mode === 'receive' && <Receive onClose={() => setDialog(null)} onSaved={() => { resource.reload(); medicines.reload(); }} />}
+    {dialog?.mode === 'bulk-receive' && <BulkReceive medicines={medicines.data || []} onClose={() => setDialog(null)} onSaved={() => { resource.reload(); medicines.reload(); }} />}
     {dialog?.batch && <BatchEditor {...dialog} onClose={() => setDialog(null)} onSaved={() => { resource.reload(); medicines.reload(); }} />}
   </Stack>;
 }
