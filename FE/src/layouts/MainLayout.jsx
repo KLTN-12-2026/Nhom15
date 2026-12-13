@@ -4,6 +4,7 @@ import { Outlet } from "react-router-dom";
 import RightNavBar from "../components/General/Navbar/RightNavBar";
 import Footer from "../components/General/Footer";
 import NavBar from "../components/General/Navbar/NavBar";
+import SymptomChatbotWidget from "../components/Customer/SymptomChatbotWidget";
 
 const LayoutRoot = styled("div")(({ theme }) => ({
   display: "flex",
@@ -32,6 +33,7 @@ function MainLayout(props) {
         </LayoutContainer>
       </LayoutRoot>
       <Footer />
+      <SymptomChatbotWidget />
     </>
   );
 }

@@ -218,9 +218,10 @@ function LoginPage() {
       typeof target === "string" &&
         target.startsWith("/") &&
         !target.startsWith("//") &&
-        !target.startsWith("/auth/")
+        !target.startsWith("/auth/") &&
+        target !== "/workspace"
         ? target
-        : "/workspace",
+        : "/",
       { replace: true }
     );
   };
