@@ -28,11 +28,11 @@ import PsychologyOutlinedIcon from "@mui/icons-material/PsychologyOutlined";
 import VerifiedUserOutlinedIcon from "@mui/icons-material/VerifiedUserOutlined";
 
 import { useSnackbar } from "notistack";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthProvider";
 import Page from "../../components/General/Page";
-import { post, updateToken } from "../../services/AxiosInstance";
+import { post, postNonAuth, updateToken } from "../../services/AxiosInstance";
 import { loginWithPassword } from "../../services/customer/AuthServices";
 
 /* ===================================== */
@@ -174,6 +174,14 @@ function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  /* Bước xác thực OTP */
+  const [otpStep, setOtpStep] = useState(false);
+  const [challengeId, setChallengeId] = useState("");
+  const [maskedPhone, setMaskedPhone] = useState("");
+  const [otp, setOtp] = useState("");
+  const [timeLeft, setTimeLeft] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
   /* Đổi mật khẩu lần đầu */
 
   const [openChangePass, setOpenChangePass] = useState(false);
@@ -189,9 +197,19 @@ function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  /* ===================================== */
-  /* HOÀN TẤT ĐĂNG NHẬP */
-  /* ===================================== */
+  useEffect(() => {
+    if (!otpStep || timeLeft <= 0) return undefined;
+    const timer = setTimeout(() => setTimeLeft((t) => t - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [otpStep, timeLeft]);
+
+  useEffect(() => {
+    if (!otpStep || resendCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setResendCooldown((t) => t - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [otpStep, resendCooldown]);
+
+  // HOÀN TẤT ĐĂNG NHẬP
 
   const completeLogin = (tokenValue, userObj) => {
     localStorage.setItem("token", tokenValue);
@@ -214,6 +232,9 @@ function LoginPage() {
 
     const target = location.state?.from;
 
+    const defaultPath =
+      userObj.role === "User" ? "/user" : "/";
+
     navigate(
       typeof target === "string" &&
         target.startsWith("/") &&
@@ -221,13 +242,13 @@ function LoginPage() {
         !target.startsWith("/auth/") &&
         target !== "/workspace"
         ? target
-        : "/",
+        : defaultPath,
       { replace: true }
     );
   };
 
   /* ===================================== */
-  /* XỬ LÝ ĐĂNG NHẬP */
+  /* XỬ LÝ ĐĂNG NHẬP (BƯỚC 1: SĐT + MK) */
   /* ===================================== */
 
   const handleLogin = async (e) => {
@@ -259,6 +280,22 @@ function LoginPage() {
           { variant: "error" }
         );
 
+        return;
+      }
+
+      // Chuyển sang bước nhập OTP nếu BE yêu cầu
+      if (res.data?.requiresOtp && res.data?.challengeId) {
+        setChallengeId(res.data.challengeId);
+        setMaskedPhone(res.data.maskedPhone || phoneNumber.trim());
+        setTimeLeft(res.data.expiresIn || 300);
+        setResendCooldown(60);
+        setOtp("");
+        setOtpStep(true);
+
+        enqueueSnackbar(
+          res.data.message || "Đã gửi mã OTP đến số điện thoại của bạn.",
+          { variant: "info", autoHideDuration: 6000 }
+        );
         return;
       }
 
@@ -296,6 +333,110 @@ function LoginPage() {
         "Không thể kết nối đến máy chủ. Vui lòng thử lại!",
         { variant: "error" }
       );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /* ===================================== */
+  /* XÁC THỰC OTP (BƯỚC 2) */
+  /* ===================================== */
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    if (loading) return;
+
+    if (timeLeft <= 0) {
+      enqueueSnackbar("Mã OTP đã hết hạn. Vui lòng gửi lại mã mới!", {
+        variant: "error",
+      });
+      return;
+    }
+
+    const code = otp.trim();
+    if (!/^\d{6}$/.test(code)) {
+      enqueueSnackbar("Vui lòng nhập đúng mã OTP gồm 6 chữ số!", {
+        variant: "error",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await postNonAuth("/auth/login-verify-otp", {
+        challengeId,
+        otp: code,
+      });
+
+      if (!res || !res.success) {
+        enqueueSnackbar(
+          res?.error || "Mã OTP không chính xác hoặc đã hết hạn!",
+          { variant: "error" }
+        );
+        return;
+      }
+
+      const tokenValue = res.data.data;
+      const userObj = res.data.user;
+      const isFirstLogin = res.data.isFirstLogin;
+
+      localStorage.setItem("token", tokenValue);
+      updateToken(tokenValue);
+
+      if (isFirstLogin) {
+        setPendingUser({
+          token: tokenValue,
+          user: userObj,
+        });
+        setOpenChangePass(true);
+        enqueueSnackbar(
+          "Đây là lần đăng nhập đầu tiên, vui lòng đổi mật khẩu mới!",
+          { variant: "info" }
+        );
+        return;
+      }
+
+      enqueueSnackbar("Đăng nhập thành công!", {
+        variant: "success",
+      });
+
+      completeLogin(tokenValue, userObj);
+    } catch (error) {
+      enqueueSnackbar(
+        "Không thể kết nối đến máy chủ. Vui lòng thử lại!",
+        { variant: "error" }
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (loading || resendCooldown > 0 || !challengeId) return;
+
+    setLoading(true);
+    try {
+      const res = await postNonAuth("/auth/login-resend-otp", {
+        challengeId,
+      });
+
+      if (!res || !res.success) {
+        enqueueSnackbar(
+          res?.error || "Không gửi lại được mã OTP. Vui lòng thử lại!",
+          { variant: "error" }
+        );
+        return;
+      }
+
+      setOtp("");
+      setTimeLeft(res.data?.expiresIn || 300);
+      setResendCooldown(60);
+      enqueueSnackbar(
+        res.data?.message || "Đã gửi lại mã OTP.",
+        { variant: "info", autoHideDuration: 6000 }
+      );
+    } catch (error) {
+      enqueueSnackbar("Không thể kết nối đến máy chủ!", { variant: "error" });
     } finally {
       setLoading(false);
     }
@@ -373,6 +514,9 @@ function LoginPage() {
   /* ===================================== */
   /* GIAO DIỆN */
   /* ===================================== */
+
+  const mm = String(Math.floor(Math.max(timeLeft, 0) / 60)).padStart(2, "0");
+  const ss = String(Math.max(timeLeft, 0) % 60).padStart(2, "0");
 
   return (
     <RootPageLogin title="Đăng nhập">
@@ -687,7 +831,7 @@ function LoginPage() {
                 textAlign: "center",
               }}
             >
-              Chào mừng trở lại!
+              {otpStep ? "Xác thực OTP" : "Chào mừng trở lại!"}
             </Typography>
 
             <Typography
@@ -698,241 +842,365 @@ function LoginPage() {
                 textAlign: "center",
               }}
             >
-              Đăng nhập để tiếp tục sử dụng dịch vụ của HMS.
+              {otpStep
+                ? `Nhập mã 6 số đã gửi đến số ${maskedPhone}.`
+                : "Đăng nhập để tiếp tục sử dụng dịch vụ của HMS."}
             </Typography>
           </Stack>
 
-          {/* ================================= */}
-          {/* FORM ĐĂNG NHẬP */}
-          {/* ================================= */}
+          {otpStep ? (
+            /* ================================= */
+            /* FORM NHẬP OTP */
+            /* ================================= */
+            <Stack
+              component="form"
+              onSubmit={handleVerifyOtp}
+              spacing={1.8}
+            >
+              <Box>
+                <Typography
+                  component="label"
+                  htmlFor="login-otp"
+                  sx={{
+                    display: "block",
+                    color: "#123c5a",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    mb: 0.7,
+                  }}
+                >
+                  Mã xác thực OTP (6 số)
+                </Typography>
 
-          <Stack
-            component="form"
-            onSubmit={handleLogin}
-            spacing={1.5}
-          >
+                <TextField
+                  id="login-otp"
+                  fullWidth
+                  autoFocus
+                  autoComplete="one-time-code"
+                  placeholder="------"
+                  value={otp}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                    setOtp(digits);
+                  }}
+                  inputProps={{
+                    maxLength: 6,
+                    inputMode: "numeric",
+                    style: {
+                      textAlign: "center",
+                      letterSpacing: "10px",
+                      fontSize: "20px",
+                      fontWeight: 700,
+                    },
+                  }}
+                  sx={inputStyle}
+                />
+              </Box>
 
-            {/* Số điện thoại */}
-
-            <Box>
-              <Typography
-                component="label"
-                htmlFor="login-phone"
-                sx={{
-                  display: "block",
-                  color: "#123c5a",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  mb: 0.7,
-                }}
+              <Stack
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
               >
-                Số điện thoại
-              </Typography>
+                <Typography
+                  sx={{
+                    color: timeLeft > 0 ? "#dc2626" : "#991b1b",
+                    fontSize: 12,
+                    fontWeight: 600,
+                  }}
+                >
+                  {timeLeft > 0
+                    ? `Hết hạn sau ${mm}:${ss}`
+                    : "Mã OTP đã hết hạn"}
+                </Typography>
 
-              <TextField
-                id="login-phone"
-                fullWidth
-                type="tel"
-                autoComplete="tel"
-                placeholder="Nhập số điện thoại"
-                value={phoneNumber}
-                onChange={(e) =>
-                  setPhoneNumber(e.target.value)
-                }
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <PhoneOutlinedIcon
-                        sx={{
-                          color: "#179ecf",
-                          fontSize: 21,
-                        }}
-                      />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={inputStyle}
-              />
-            </Box>
-
-            {/* Mật khẩu */}
-
-            <Box>
-              <Typography
-                component="label"
-                htmlFor="login-password"
-                sx={{
-                  display: "block",
-                  color: "#123c5a",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  mb: 0.7,
-                }}
-              >
-                Mật khẩu
-              </Typography>
-
-              <TextField
-                id="login-password"
-                fullWidth
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                placeholder="Nhập mật khẩu"
-                value={password}
-                onChange={(e) =>
-                  setPassword(e.target.value)
-                }
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <LockOutlinedIcon
-                        sx={{
-                          color: "#179ecf",
-                          fontSize: 21,
-                        }}
-                      />
-                    </InputAdornment>
-                  ),
-
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        type="button"
-                        edge="end"
-                        size="small"
-                        aria-label={
-                          showPassword
-                            ? "Ẩn mật khẩu"
-                            : "Hiện mật khẩu"
-                        }
-                        onClick={() =>
-                          setShowPassword((prev) => !prev)
-                        }
-                        sx={{ color: "#64748b" }}
-                      >
-                        {showPassword ? (
-                          <VisibilityOffOutlinedIcon
-                            fontSize="small"
-                          />
-                        ) : (
-                          <VisibilityOutlinedIcon
-                            fontSize="small"
-                          />
-                        )}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-                sx={inputStyle}
-              />
-
-              {/* Quên mật khẩu */}
-
-              <Box
-                sx={{
-                  display: "flex",
-                  justifyContent: "flex-end",
-                  mt: 0.5,
-                }}
-              >
                 <Button
                   type="button"
-                  onClick={() =>
-                    navigate("/account/recover")
-                  }
+                  disabled={loading || resendCooldown > 0}
+                  onClick={handleResendOtp}
                   sx={{
-                    color: "#0974f1",
+                    color: resendCooldown > 0 ? "#94a3b8" : "#0974f1",
                     fontSize: 12,
                     fontWeight: 600,
                     textTransform: "none",
-                    minHeight: 28,
                     px: 0,
-                    py: 0.5,
                   }}
                 >
-                  Quên mật khẩu?
+                  {resendCooldown > 0
+                    ? `Gửi lại (${resendCooldown}s)`
+                    : "Gửi lại mã OTP"}
                 </Button>
-              </Box>
-            </Box>
+              </Stack>
 
-            {/* Nút đăng nhập */}
+              <Button
+                type="submit"
+                fullWidth
+                variant="contained"
+                disabled={loading || timeLeft <= 0}
+                endIcon={loading ? null : <ArrowForwardIcon />}
+                sx={primaryButtonStyle}
+              >
+                {loading ? (
+                  <Stack direction="row" alignItems="center" spacing={1}>
+                    <CircularProgress size={18} color="inherit" />
+                    <span>Đang xác thực...</span>
+                  </Stack>
+                ) : (
+                  "Xác nhận & Đăng nhập"
+                )}
+              </Button>
 
-            <Button
-              type="submit"
-              fullWidth
-              variant="contained"
-              disabled={loading}
-              endIcon={
-                loading ? null : <ArrowForwardIcon />
-              }
-              sx={primaryButtonStyle}
+              <Button
+                type="button"
+                fullWidth
+                variant="text"
+                onClick={() => {
+                  setOtpStep(false);
+                  setOtp("");
+                  setChallengeId("");
+                }}
+                sx={{
+                  color: "#64748b",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  textTransform: "none",
+                }}
+              >
+                ← Quay lại nhập mật khẩu
+              </Button>
+            </Stack>
+          ) : (
+            /* ================================= */
+            /* FORM ĐĂNG NHẬP */
+            /* ================================= */
+            <Stack
+              component="form"
+              onSubmit={handleLogin}
+              spacing={1.5}
             >
-              {loading ? (
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  spacing={1}
+
+              {/* Số điện thoại */}
+
+              <Box>
+                <Typography
+                  component="label"
+                  htmlFor="login-phone"
+                  sx={{
+                    display: "block",
+                    color: "#123c5a",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    mb: 0.7,
+                  }}
                 >
-                  <CircularProgress
-                    size={18}
-                    color="inherit"
-                  />
+                  Số điện thoại
+                </Typography>
 
-                  <span>Đang đăng nhập...</span>
-                </Stack>
-              ) : (
-                "Đăng nhập"
-              )}
-            </Button>
+                <TextField
+                  id="login-phone"
+                  fullWidth
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="Nhập số điện thoại"
+                  value={phoneNumber}
+                  onChange={(e) =>
+                    setPhoneNumber(e.target.value)
+                  }
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <PhoneOutlinedIcon
+                          sx={{
+                            color: "#179ecf",
+                            fontSize: 21,
+                          }}
+                        />
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={inputStyle}
+                />
+              </Box>
 
-            {/* Đường phân cách */}
+              {/* Mật khẩu */}
 
-            <Divider
-              sx={{
-                color: "#94a3b8",
-                fontSize: 11,
-                py: 0.5,
-              }}
-            >
-              HOẶC
-            </Divider>
+              <Box>
+                <Typography
+                  component="label"
+                  htmlFor="login-password"
+                  sx={{
+                    display: "block",
+                    color: "#123c5a",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    mb: 0.7,
+                  }}
+                >
+                  Mật khẩu
+                </Typography>
 
-            {/* Đăng ký tài khoản */}
+                <TextField
+                  id="login-password"
+                  fullWidth
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Nhập mật khẩu"
+                  value={password}
+                  onChange={(e) =>
+                    setPassword(e.target.value)
+                  }
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <LockOutlinedIcon
+                          sx={{
+                            color: "#179ecf",
+                            fontSize: 21,
+                          }}
+                        />
+                      </InputAdornment>
+                    ),
 
-            <Typography
-              sx={{
-                color: "#64748b",
-                fontSize: 13,
-                textAlign: "center",
-              }}
-            >
-              Bạn chưa có tài khoản?
-            </Typography>
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          type="button"
+                          edge="end"
+                          size="small"
+                          aria-label={
+                            showPassword
+                              ? "Ẩn mật khẩu"
+                              : "Hiện mật khẩu"
+                          }
+                          onClick={() =>
+                            setShowPassword((prev) => !prev)
+                          }
+                          sx={{ color: "#64748b" }}
+                        >
+                          {showPassword ? (
+                            <VisibilityOffOutlinedIcon
+                              fontSize="small"
+                            />
+                          ) : (
+                            <VisibilityOutlinedIcon
+                              fontSize="small"
+                            />
+                          )}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={inputStyle}
+                />
 
-            <Button
-              type="button"
-              fullWidth
-              variant="outlined"
-              onClick={() => navigate("/auth/register")}
-              sx={{
-                height: "44px",
-                borderRadius: "10px",
-                borderColor: "#179ecf",
-                color: "#1285b0",
-                fontSize: 14,
-                fontWeight: 700,
-                textTransform: "none",
+                {/* Quên mật khẩu */}
 
-                "&:hover": {
-                  borderColor: "#1285b0",
-                  backgroundColor: "#edf9fc",
-                },
-              }}
-            >
-              Đăng ký tài khoản
-            </Button>
+                <Box
+                  sx={{
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    mt: 0.5,
+                  }}
+                >
+                  <Button
+                    type="button"
+                    onClick={() =>
+                      navigate("/account/recover")
+                    }
+                    sx={{
+                      color: "#0974f1",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      textTransform: "none",
+                      minHeight: 28,
+                      px: 0,
+                      py: 0.5,
+                    }}
+                  >
+                    Quên mật khẩu?
+                  </Button>
+                </Box>
+              </Box>
 
-          </Stack>
+              {/* Nút đăng nhập */}
+
+              <Button
+                type="submit"
+                fullWidth
+                variant="contained"
+                disabled={loading}
+                endIcon={
+                  loading ? null : <ArrowForwardIcon />
+                }
+                sx={primaryButtonStyle}
+              >
+                {loading ? (
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    spacing={1}
+                  >
+                    <CircularProgress
+                      size={18}
+                      color="inherit"
+                    />
+
+                    <span>Đang đăng nhập...</span>
+                  </Stack>
+                ) : (
+                  "Đăng nhập"
+                )}
+              </Button>
+
+              {/* Đường phân cách */}
+
+              <Divider
+                sx={{
+                  color: "#94a3b8",
+                  fontSize: 11,
+                  py: 0.5,
+                }}
+              >
+                HOẶC
+              </Divider>
+
+              {/* Đăng ký tài khoản */}
+
+              <Typography
+                sx={{
+                  color: "#64748b",
+                  fontSize: 13,
+                  textAlign: "center",
+                }}
+              >
+                Bạn chưa có tài khoản?
+              </Typography>
+
+              <Button
+                type="button"
+                fullWidth
+                variant="outlined"
+                onClick={() => navigate("/auth/register")}
+                sx={{
+                  height: "44px",
+                  borderRadius: "10px",
+                  borderColor: "#179ecf",
+                  color: "#1285b0",
+                  fontSize: 14,
+                  fontWeight: 700,
+                  textTransform: "none",
+
+                  "&:hover": {
+                    borderColor: "#1285b0",
+                    backgroundColor: "#edf9fc",
+                  },
+                }}
+              >
+                Đăng ký tài khoản
+              </Button>
+
+            </Stack>
+          )}
 
           {/* Thông tin bảo mật */}
 

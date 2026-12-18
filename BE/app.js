@@ -8,7 +8,11 @@ app.use('/api', require('./middleware/activityLog'));
 app.use('/api', require('./routes/operationsRoutes'));
 app.get('/', (req, res) => res.json({ message: 'Hospital Management API is running!' }));
 app.use('/api', require('./routes/portalRoutes'));
+//chat bot cho bệnh nhân
+app.use('/api/symptom-chat', require('./routes/symptomChatRoutes'));
+// ai cho bác sĩ
 app.use('/api/ai', session, require('./routes/aiSuggestionRoutes'));
+
 app.use('/api/billing', session, staff, require('./routes/billingRoutes'));
 app.use('/api/care', session, staff, require('./routes/careRoutes'));
 app.use('/api/lab-tests', session, staff, require('./routes/labTestRoutes'));

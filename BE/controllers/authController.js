@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const User = require("../models/User");
 const Doctor = require("../models/Doctor");
 const mongoose = require("mongoose");
+const verificationDelivery = require("../services/verificationDelivery");
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (typeof JWT_SECRET !== 'string' || JWT_SECRET.length < 32) throw new Error('Cần thêm JWT_SECRET ngẫu nhiên, ít nhất 32 ký tự, vào BE/.env. Xem README_DANG_NHAP_VIEN_PHI.md.');
@@ -72,12 +73,46 @@ const extractToken = (req) => {
   return authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
 };
 
+const OTP_TTL_MS = 5 * 60 * 1000; // 5 phút
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // 60 giây
+const OTP_MAX_ATTEMPTS = 5;
+const loginOtpChallenges = new Map();
+
+const hashOtp = (otp) =>
+  crypto.createHash("sha256").update(`${JWT_SECRET}:${otp}`).digest();
+
+const maskPhone = (phone) => {
+  if (!phone || phone.length < 7) return phone || "";
+  return `${phone.slice(0, 2)}******${phone.slice(-2)}`;
+};
+
+const cleanupExpiredOtpChallenges = () => {
+  const now = Date.now();
+  for (const [id, entry] of loginOtpChallenges.entries()) {
+    if (entry.expiresAt <= now) loginOtpChallenges.delete(id);
+  }
+};
+
+const deliverLoginOtp = async (phoneNumber, otp) => {
+  if (verificationDelivery.available().sms) {
+    await verificationDelivery.send({
+      phone: phoneNumber,
+      code: otp,
+      purpose: "login",
+    });
+    return "sms";
+  }
+  console.log(`[LOGIN_OTP] SĐT ${phoneNumber} | Mã OTP: ${otp} (hiệu lực 5 phút)`);
+  return "console";
+};
+
 // Đăng ký tài khoản có bước xác minh trước khi tạo User.
 exports.register = (...args) => require('./accountSecurityController').signupRequest(...args);
 
-// 2. Đăng nhập (chặn nếu tài khoản bị khóa)
+// 2. Đăng nhập bước 1: kiểm tra SĐT + mật khẩu rồi gửi OTP (chặn nếu tài khoản bị khóa)
 exports.loginWithPassword = async (req, res) => {
   try {
+    cleanupExpiredOtpChallenges();
     const { emailOrPhoneNumber, phoneNumber, password } = req.body;
     const rawIdentifier = emailOrPhoneNumber || phoneNumber || "";
     const identifier = typeof rawIdentifier === "string" ? rawIdentifier.trim() : "";
@@ -107,7 +142,118 @@ exports.loginWithPassword = async (req, res) => {
       });
     }
 
-    await User.findByIdAndUpdate(user._id,{$set:{lastLoginAt:new Date()}});
+    if (!user.phoneNumber || !/^0\d{9}$/.test(user.phoneNumber)) {
+      return res.status(400).json({
+        success: false,
+        message: "Tài khoản chưa có số điện thoại hợp lệ để nhận mã OTP.",
+      });
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const challengeId = crypto.randomBytes(24).toString("hex");
+    const now = Date.now();
+
+    loginOtpChallenges.set(challengeId, {
+      userId: String(user._id),
+      phoneNumber: user.phoneNumber,
+      otpHash: hashOtp(otp),
+      expiresAt: now + OTP_TTL_MS,
+      resendAvailableAt: now + OTP_RESEND_COOLDOWN_MS,
+      attempts: 0,
+    });
+
+    let deliveryChannel = "console";
+    try {
+      deliveryChannel = await deliverLoginOtp(user.phoneNumber, otp);
+    } catch (deliveryError) {
+      loginOtpChallenges.delete(challengeId);
+      return res.status(503).json({
+        success: false,
+        message: "Không gửi được mã OTP SMS. Vui lòng thử lại sau.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      requiresOtp: true,
+      message:
+        deliveryChannel === "sms"
+          ? `Đã gửi mã OTP đến số ${maskPhone(user.phoneNumber)}.`
+          : `Đã tạo mã OTP cho số ${maskPhone(user.phoneNumber)} (xem mã tại Terminal BE).`,
+      challengeId,
+      maskedPhone: maskPhone(user.phoneNumber),
+      expiresIn: Math.floor(OTP_TTL_MS / 1000),
+      deliveryChannel,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Đăng nhập thất bại",
+      error: error.message,
+    });
+  }
+};
+
+// 2b. Đăng nhập bước 2: xác thực mã OTP rồi mới cấp token
+exports.verifyLoginOtp = async (req, res) => {
+  try {
+    cleanupExpiredOtpChallenges();
+    const { challengeId, otp } = req.body || {};
+    const code = typeof otp === "string" ? otp.trim() : "";
+
+    if (typeof challengeId !== "string" || !challengeId || !/^\d{6}$/.test(code)) {
+      return res.status(400).json({
+        success: false,
+        message: "Vui lòng nhập đúng mã OTP gồm 6 chữ số.",
+      });
+    }
+
+    const challenge = loginOtpChallenges.get(challengeId);
+    if (!challenge || challenge.expiresAt <= Date.now()) {
+      loginOtpChallenges.delete(challengeId);
+      return res.status(401).json({
+        success: false,
+        message: "Mã OTP đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.",
+      });
+    }
+
+    if (challenge.attempts >= OTP_MAX_ATTEMPTS) {
+      loginOtpChallenges.delete(challengeId);
+      return res.status(429).json({
+        success: false,
+        message: "Bạn đã nhập sai OTP quá nhiều lần. Vui lòng đăng nhập lại.",
+      });
+    }
+
+    const expectedHash = challenge.otpHash;
+    const providedHash = hashOtp(code);
+    if (
+      providedHash.length !== expectedHash.length ||
+      !crypto.timingSafeEqual(providedHash, expectedHash)
+    ) {
+      challenge.attempts += 1;
+      const remaining = OTP_MAX_ATTEMPTS - challenge.attempts;
+      if (remaining <= 0) loginOtpChallenges.delete(challengeId);
+      return res.status(401).json({
+        success: false,
+        message:
+          remaining > 0
+            ? `Mã OTP không chính xác. Còn ${remaining} lần thử.`
+            : "Bạn đã nhập sai OTP quá nhiều lần. Vui lòng đăng nhập lại.",
+      });
+    }
+
+    const user = await User.findById(challenge.userId);
+    loginOtpChallenges.delete(challengeId);
+
+    if (!user || user.isLocked) {
+      return res.status(403).json({
+        success: false,
+        message: "Tài khoản không tồn tại hoặc đã bị khóa.",
+      });
+    }
+
+    await User.findByIdAndUpdate(user._id, { $set: { lastLoginAt: new Date() } });
     req.user = user;
     const token = signToken({ id: user._id, role: user.role, ver: user.tokenVersion || 0 });
 
@@ -128,8 +274,56 @@ exports.loginWithPassword = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Đăng nhập thất bại",
+      message: "Xác thực OTP thất bại",
       error: error.message,
+    });
+  }
+};
+
+// 2c. Gửi lại mã OTP (chờ tối thiểu 60 giây giữa 2 lần)
+exports.resendLoginOtp = async (req, res) => {
+  try {
+    cleanupExpiredOtpChallenges();
+    const { challengeId } = req.body || {};
+    const challenge = typeof challengeId === "string" ? loginOtpChallenges.get(challengeId) : null;
+
+    if (!challenge || challenge.expiresAt <= Date.now()) {
+      loginOtpChallenges.delete(challengeId);
+      return res.status(401).json({
+        success: false,
+        message: "Phiên xác thực OTP đã hết hạn. Vui lòng đăng nhập lại.",
+      });
+    }
+
+    const waitMs = challenge.resendAvailableAt - Date.now();
+    if (waitMs > 0) {
+      return res.status(429).json({
+        success: false,
+        message: `Vui lòng chờ ${Math.ceil(waitMs / 1000)} giây trước khi gửi lại mã OTP.`,
+      });
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const now = Date.now();
+    challenge.otpHash = hashOtp(otp);
+    challenge.expiresAt = now + OTP_TTL_MS;
+    challenge.resendAvailableAt = now + OTP_RESEND_COOLDOWN_MS;
+    challenge.attempts = 0;
+
+    const deliveryChannel = await deliverLoginOtp(challenge.phoneNumber, otp);
+    return res.status(200).json({
+      success: true,
+      message:
+        deliveryChannel === "sms"
+          ? `Đã gửi lại mã OTP đến số ${maskPhone(challenge.phoneNumber)}.`
+          : `Đã tạo lại mã OTP cho số ${maskPhone(challenge.phoneNumber)} (xem tại Terminal BE).`,
+      expiresIn: Math.floor(OTP_TTL_MS / 1000),
+      deliveryChannel,
+    });
+  } catch (error) {
+    return res.status(503).json({
+      success: false,
+      message: "Không gửi lại được mã OTP. Vui lòng thử lại sau.",
     });
   }
 };
@@ -239,9 +433,7 @@ exports.checkInfo = async (req, res) => {
   }
 };
 
-// =========================================================================
 // 5. QUẢN LÝ TÀI KHOẢN (Lấy danh sách, Khóa/Mở khóa, Đổi MK, Phân quyền)
-// =========================================================================
 
 // Lấy danh sách tài khoản (hỗ trợ tìm theo tên/SĐT và lọc theo role hoặc trạng thái khóa)
 exports.getAllAccounts = async (req, res) => {

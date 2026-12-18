@@ -9,6 +9,13 @@ function todayInVietnam(now = new Date()) {
   return new Date(now.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+// Ngày đăng ký sớm nhất: cách hiện tại ít nhất 1 ngày trống (ví dụ nay 18 thì 20 mới đăng ký được).
+function minAppointmentDateInVietnam(now = new Date(), minGapDays = 2) {
+  return new Date(now.getTime() + 7 * 60 * 60 * 1000 + minGapDays * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+}
+
 function isCalendarDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -36,8 +43,9 @@ function validateRegistration(body, now = new Date()) {
     return { error: 'Vui lòng chọn dịch vụ khám hợp lệ.' };
   if (!isCalendarDate(body.appointmentDate))
     return { error: 'Ngày hẹn phải là ngày hợp lệ theo định dạng YYYY-MM-DD.' };
-  if (body.appointmentDate < todayInVietnam(now))
-    return { error: 'Ngày hẹn không được trước ngày hiện tại tại Việt Nam.' };
+  const minDate = minAppointmentDateInVietnam(now);
+  if (body.appointmentDate < minDate)
+    return { error: `Ngày hẹn phải cách ngày hiện tại ít nhất 1 ngày (chỉ được đăng ký từ ngày ${minDate} trở đi).` };
   if (body.symptoms !== undefined && (typeof body.symptoms !== 'string' || body.symptoms.length > 5000))
     return { error: 'Mô tả triệu chứng phải là chuỗi, tối đa 5000 ký tự.' };
   return { data: {
@@ -46,4 +54,11 @@ function validateRegistration(body, now = new Date()) {
   } };
 }
 
-module.exports = { SERVICES, todayInVietnam, isCalendarDate, normalizePhone, validateRegistration };
+module.exports = {
+  SERVICES,
+  todayInVietnam,
+  minAppointmentDateInVietnam,
+  isCalendarDate,
+  normalizePhone,
+  validateRegistration
+};

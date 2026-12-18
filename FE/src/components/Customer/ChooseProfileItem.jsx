@@ -37,7 +37,6 @@ const CustomButton = styled(Button)(({ theme }) => ({
   fontSize: "14px !important",
   textTransform: "none",
 
-  // Extra small devices (portrait phones, less than 576px)
   "@media (max-width: 575.98px)": {
     padding: "8px 10px",
   },
@@ -108,12 +107,23 @@ function ChooseProfileItem(props) {
             />
             <RowInfo
               title={"Dân tộc:"}
-              value={profile.nation.nationName}
+              value={
+                profile.nation?.nationName ||
+                profile.nationName ||
+                "Chưa cập nhật"
+              }
               icon={<GroupsIcon />}
             />
             <RowInfo
               title={"Địa chỉ:"}
-              value={`${profile.streetName}, ${profile.ward?.wardName}, ${profile.district?.districtName}, ${profile.province?.provinceName}`}
+              value={[
+                profile.streetName || profile.address,
+                profile.ward?.wardName || profile.wardName,
+                profile.district?.districtName || profile.districtName,
+                profile.province?.provinceName || profile.provinceName,
+              ]
+                .filter(Boolean)
+                .join(", ") || "Chưa cập nhật"}
               icon={<PlaceIcon />}
             />
             <Box

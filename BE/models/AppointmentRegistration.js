@@ -4,6 +4,7 @@ const { SERVICES, isCalendarDate } = require('../utils/appointmentRegistrationVa
 const schema = new mongoose.Schema({
   fullName: { type: String, required: true, trim: true, maxlength: 150 },
   phoneNumber: { type: String, required: true, match: /^0\d{9}$/ },
+  patientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', required: true},
   service: { type: String, required: true, enum: SERVICES },
   appointmentDate: { type: String, required: true, validate: isCalendarDate },
   symptoms: { type: String, trim: true, maxlength: 5000, default: '' },

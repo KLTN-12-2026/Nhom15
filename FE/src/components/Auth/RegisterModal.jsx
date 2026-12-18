@@ -46,6 +46,14 @@ const pillInputSx = {
   },
 };
 
+const getMinAppointmentDate = () => {
+  const now = new Date();
+  const min = new Date(
+    now.getTime() + 7 * 60 * 60 * 1000 + 2 * 24 * 60 * 60 * 1000
+  );
+  return min.toISOString().slice(0, 10);
+};
+
 function RegisterModal({ open, onClose }) {
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -73,6 +81,15 @@ function RegisterModal({ open, onClose }) {
     }
     if (!appointmentDate) {
       enqueueSnackbar("Vui lòng chọn ngày đặt hẹn!", { variant: "error" });
+      return;
+    }
+
+    const minDate = getMinAppointmentDate();
+    if (appointmentDate < minDate) {
+      enqueueSnackbar(
+        `Ngày hẹn phải cách ngày hiện tại ít nhất 1 ngày (chọn từ ${minDate} trở đi)!`,
+        { variant: "error" }
+      );
       return;
     }
 
@@ -335,7 +352,7 @@ function RegisterModal({ open, onClose }) {
                 value={appointmentDate}
                 onChange={(e) => setAppointmentDate(e.target.value)}
                 inputProps={{
-                  min: new Date().toISOString().split("T")[0],
+                  min: getMinAppointmentDate(),
                 }}
                 sx={{
                   ...pillInputSx,

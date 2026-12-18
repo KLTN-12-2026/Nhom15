@@ -21,7 +21,7 @@ import { askSymptomAssistant } from "../../services/customer/SymptomAiService";
 const NOTE =
   "Lưu ý: AI chỉ hỗ trợ tra cứu triệu chứng cơ bản và mang tính chất tham khảo, không thay thế quyết định chuyên môn của bác sĩ. Chẩn đoán cuối cùng phải do bác sĩ trực tiếp xác nhận.";
 
-const ALLOWED_ROLES = ["User", "Doctor"];
+const ALLOWED_ROLES = ["User"];
 
 const SYMPTOM_PRESETS = [
   {
